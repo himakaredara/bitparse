@@ -1,0 +1,3571 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BitParse — Base-2 Utility</title>
+    <meta name="description" content="Convert binary sequences into decimal integers, hexadecimal values, or standard 7-bit ASCII characters with interactive bit visualization, per-character breakdowns, history, and ASCII explorer." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+/* ==========================================================================
+   BitParse — Apple × Linear Precision Engineering Design System
+   Primary UI: Space Grotesk | Technical Mono: JetBrains Mono (plain zero)
+   ========================================================================== */
+
+/* Keep every zero (U+0030) clean and open — no slash or dot inside */
+@font-face {
+  font-family: 'BitParseZero';
+  src: local('Lucida Console'), local('Helvetica Neue'), local('Arial');
+  unicode-range: U+0030;
+  font-display: swap;
+}
+
+:root {
+  /* Core Palette (exact BitParse specification) */
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f4f4f5;
+  --color-border: #e4e4e7;
+  --color-border-strong: #d4d4d8;
+  --color-primary: #18181b;
+  --color-on-primary: #ffffff;
+  --color-secondary: #71717a;
+  --color-muted: #a1a1aa;
+
+  /* Single restrained accent */
+  --color-accent: #ea580c;
+  --color-accent-hover: #d44d07;
+  --color-accent-active: #bc4304;
+  --color-accent-tint: #fff1eb;
+  --color-accent-border: #fdba74;
+
+  /* Validation & warning tokens */
+  --color-error-bg: #fef2f2;
+  --color-error-text: #dc2626;
+  --color-error-border: #fecaca;
+  --color-warn-bg: #fff7ed;
+  --color-warn-text: #9a3412;
+  --color-warn-border: #fed7aa;
+
+  /* Typography */
+  --font-sans: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'BitParseZero', 'JetBrains Mono', ui-monospace, 'Lucida Console', monospace;
+
+  /* Spacing rhythm (4px / 8px base) */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+
+  /* Corner radii */
+  --radius-sm: 4px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-workspace: 10px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 160ms;
+  --duration-panel: 200ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "zero" 0;
+  font-variant-numeric: normal;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* App Shell */
+.bp-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Header & Brand Identity */
+.bp-header {
+  width: 100%;
+  height: 58px;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bp-header-inner {
+  max-width: 680px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--space-xl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.bp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-primary);
+  user-select: none;
+}
+
+.bp-brand-mark {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.bp-brand-name {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-primary);
+}
+
+.bp-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.bp-header-divider {
+  width: 1px;
+  height: 16px;
+  background-color: var(--color-border);
+  flex-shrink: 0;
+}
+
+.bp-history-trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 32px;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-history-trigger:hover {
+  background-color: var(--color-bg);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
+
+.bp-history-trigger--active {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+.bp-history-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-history-trigger--active .bp-history-badge {
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+}
+
+.bp-descriptor {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+  white-space: nowrap;
+}
+
+/* History Slide-Over Drawer */
+.bp-drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.bp-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(24, 24, 27, 0.22);
+  animation: bpFadeOnly var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-drawer {
+  position: relative;
+  z-index: 1;
+  width: min(400px, 100vw);
+  height: 100%;
+  background-color: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -8px 0 24px rgba(24, 24, 27, 0.06);
+  display: flex;
+  flex-direction: column;
+  animation: bpSlideInRight 220ms var(--ease-out-expo);
+}
+
+.bp-drawer-header {
+  height: 58px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-shrink: 0;
+}
+
+.bp-drawer-title-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.bp-drawer-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-primary);
+}
+
+.bp-drawer-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-secondary);
+}
+
+.bp-icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--color-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-icon-btn:hover {
+  background-color: var(--color-bg);
+  color: var(--color-primary);
+}
+
+.bp-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bp-history-empty {
+  height: 100%;
+  min-height: 240px;
+  padding: var(--space-2xl) var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.bp-history-empty-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-panel);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.bp-history-empty-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-primary);
+}
+
+.bp-history-empty-text {
+  margin: 0;
+  max-width: 260px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-secondary);
+}
+
+.bp-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bp-history-item {
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-history-item:hover {
+  background-color: #fafaf9;
+}
+
+.bp-history-restore {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 14px 20px 8px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bp-history-restore:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.bp-history-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.bp-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-primary);
+}
+
+.bp-mode-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: var(--color-primary);
+}
+
+.bp-mode-badge--ascii .bp-mode-dot {
+  background-color: var(--color-accent);
+}
+
+.bp-history-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-secondary);
+}
+
+.bp-history-conversion {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bp-history-input {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--color-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 58%;
+}
+
+.bp-history-arrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-muted);
+  flex-shrink: 0;
+}
+
+.bp-history-result {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bp-history-result--ascii {
+  font-family: var(--font-sans);
+}
+
+.bp-history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 16px 10px;
+}
+
+.bp-history-action-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  min-height: 26px;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-history-action-btn:hover:not(:disabled) {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
+
+.bp-history-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.bp-history-action-btn--copied {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+.bp-history-action-btn--danger:hover:not(:disabled) {
+  background-color: var(--color-error-bg);
+  border-color: var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.bp-drawer-footer {
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  flex-shrink: 0;
+}
+
+.bp-clear-all-btn {
+  appearance: none;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-clear-all-btn:hover {
+  background-color: var(--color-error-bg);
+  border-color: var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.bp-confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bp-confirm-text {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-error-text);
+}
+
+.bp-confirm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bp-confirm-cancel {
+  appearance: none;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bp-confirm-cancel:hover {
+  background-color: var(--color-surface-subtle);
+}
+
+.bp-confirm-clear {
+  appearance: none;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-error-text);
+  border: 1px solid transparent;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bp-confirm-clear:hover {
+  background-color: #b91c1c;
+}
+
+@keyframes bpFadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bpSlideInRight {
+  from {
+    opacity: 0.6;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Main Workspace */
+.bp-main {
+  flex: 1;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space-2xl) var(--space-xl) var(--space-3xl);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bp-workspace {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-workspace);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.bp-divider {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 2px 0;
+}
+
+/* Section Labels & Eyebrows */
+.bp-section-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+  color: var(--color-secondary);
+}
+
+.bp-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+}
+
+/* 1. Mode Selector (Restrained Segmented Control) */
+.bp-mode-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.bp-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+}
+
+.bp-segment-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  padding: 8px var(--space-md);
+  min-height: 38px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo),
+    transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-segment-btn:hover:not([aria-selected='true']) {
+  color: var(--color-primary);
+}
+
+.bp-segment-btn[aria-selected='true'] {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.bp-segment-btn:active {
+  transform: scale(0.99);
+}
+
+/* 2. Binary Input Section */
+.bp-input-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bp-input-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.bp-input-label {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.015em;
+  color: var(--color-primary);
+}
+
+.bp-input-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.bp-counter {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-secondary);
+}
+
+.bp-counter--error {
+  color: var(--color-error-text);
+  font-weight: 500;
+}
+
+.bp-clear-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-clear-btn:hover:not(:disabled) {
+  color: var(--color-primary);
+  background-color: var(--color-surface-subtle);
+}
+
+.bp-clear-btn:active:not(:disabled) {
+  background-color: var(--color-border);
+}
+
+.bp-clear-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.bp-textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 14px 16px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  resize: vertical;
+  transition:
+    border-color var(--duration-fast) var(--ease-out-expo),
+    background-color var(--duration-fast) var(--ease-out-expo),
+    box-shadow var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-textarea::placeholder {
+  color: var(--color-muted);
+  font-weight: 400;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.bp-textarea:hover:not(.bp-textarea--error):not(:focus) {
+  border-color: var(--color-border-strong);
+  background-color: #fcfcfb;
+}
+
+.bp-textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.bp-textarea--error {
+  background-color: var(--color-error-bg);
+  border-color: var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.bp-textarea--error:focus {
+  border-color: var(--color-error-text);
+  box-shadow: 0 0 0 1px var(--color-error-text);
+}
+
+/* Inline Error / Warning / Info Banners */
+.bp-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-control);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: bpFadeSlide var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-alert-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.bp-alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bp-alert-title {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.bp-alert-detail {
+  font-weight: 400;
+  opacity: 0.9;
+}
+
+.bp-alert-inline-chars {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bp-alert--error {
+  background-color: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.bp-alert--warning {
+  background-color: var(--color-warn-bg);
+  border: 1px solid var(--color-warn-border);
+  color: var(--color-warn-text);
+}
+
+.bp-alert--info {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-secondary);
+}
+
+.bp-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.bp-notices:empty {
+  display: none;
+}
+
+/* Example Chips */
+.bp-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.bp-examples-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-secondary);
+  margin-right: 2px;
+}
+
+.bp-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-chip:hover {
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+}
+
+.bp-chip:active {
+  transform: scale(0.98);
+}
+
+.bp-chip--active {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+/* 3. Convert Action Row */
+.bp-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.bp-convert-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 40px;
+  padding: 9px 22px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background-color: var(--color-accent);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-convert-btn:hover {
+  background-color: var(--color-accent-hover);
+}
+
+.bp-convert-btn:active {
+  background-color: var(--color-accent-active);
+  transform: translateY(1px);
+}
+
+.bp-convert-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.bp-convert-btn--confirmed {
+  animation: bpPulseConfirm 180ms var(--ease-out-expo);
+}
+
+.bp-hints {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.bp-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.bp-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+/* 4. Output / Result Panel */
+.bp-result-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bp-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.bp-copy-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 11px;
+  min-height: 30px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo),
+    transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-copy-btn:hover:not(:disabled) {
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+}
+
+.bp-copy-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.bp-copy-btn:disabled {
+  color: var(--color-primary);
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.bp-copy-btn--copied {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+.bp-result-panel {
+  border-radius: var(--radius-panel);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  transition:
+    border-color var(--duration-fast) var(--ease-out-expo),
+    background-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-result-panel--confirmed {
+  border-color: var(--color-border-strong);
+}
+
+.bp-result-empty {
+  min-height: 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  animation: bpFadeSlide var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-result-empty-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--color-primary);
+}
+
+.bp-result-empty-text {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--color-secondary);
+}
+
+.bp-result-primary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+  animation: bpFadeSlide var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-result-value {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(30px, 5vw, 40px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bp-result-value--ascii {
+  font-family: var(--font-sans);
+  letter-spacing: -0.03em;
+}
+
+.bp-result-value--long {
+  font-size: clamp(20px, 3.6vw, 24px);
+  letter-spacing: -0.02em;
+}
+
+.bp-result-token-stream {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.bp-token-control {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-warn-bg);
+  border: 1px solid var(--color-warn-border);
+  color: var(--color-warn-text);
+  vertical-align: middle;
+}
+
+.bp-token-invalid {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  color: var(--color-error-text);
+  vertical-align: middle;
+}
+
+.bp-token-space {
+  display: inline-block;
+  min-width: 0.42em;
+  border-bottom: 1.5px solid var(--color-border-strong);
+  margin: 0 1px;
+  line-height: 1;
+}
+
+.bp-result-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+  flex-shrink: 0;
+}
+
+.bp-result-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border);
+}
+
+.bp-result-meta-grid--3 {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) minmax(0, 1fr);
+}
+
+.bp-meta-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bp-meta-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+}
+
+.bp-meta-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+}
+
+.bp-meta-value--strong {
+  font-weight: 600;
+}
+
+/* 5. Conversion Breakdown */
+.bp-breakdown-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: bpFadeSlide var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-breakdown-card {
+  border-radius: var(--radius-panel);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.bp-bit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: var(--space-sm);
+  text-align: center;
+}
+
+.bp-bit-tile {
+  padding: 9px var(--space-sm);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bp-bit-tile--active {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+}
+
+.bp-bit-digit {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-secondary);
+}
+
+.bp-bit-tile--active .bp-bit-digit {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.bp-bit-weight {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-secondary);
+}
+
+.bp-bit-tile--active .bp-bit-weight {
+  color: var(--color-primary);
+}
+
+.bp-active-powers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bp-power-tag {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent-tint);
+  border: 1px solid var(--color-accent);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-breakdown-summary {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.bp-equation {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+}
+
+.bp-breakdown-caption {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--color-secondary);
+  margin: 0;
+}
+
+.bp-chunk-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.bp-chunk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding: 9px 0;
+}
+
+.bp-chunk-row:first-child {
+  padding-top: 0;
+}
+
+.bp-chunk-row:last-child {
+  padding-bottom: 0;
+}
+
+.bp-chunk-row + .bp-chunk-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.bp-chunk-main {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bp-chunk-arrow {
+  color: var(--color-muted);
+}
+
+.bp-chunk-meta {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-chunk-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.bp-chunk-badge--control {
+  background-color: var(--color-warn-bg);
+  border: 1px solid var(--color-warn-border);
+  color: var(--color-warn-text);
+}
+
+.bp-chunk-badge--error {
+  background-color: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.bp-chunk-badge--space {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+}
+
+/* 6. Compact Collapsible Reference Table */
+.bp-ref {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-workspace);
+  overflow: hidden;
+}
+
+.bp-ref summary {
+  list-style: none;
+  padding: 14px var(--space-xl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-ref summary::-webkit-details-marker {
+  display: none;
+}
+
+.bp-ref summary:hover {
+  background-color: #fcfcfb;
+}
+
+.bp-ref-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--color-secondary);
+}
+
+.bp-ref-title {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+  color: var(--color-primary);
+}
+
+.bp-ref-chevron {
+  flex-shrink: 0;
+  color: var(--color-secondary);
+  transition: transform var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-ref[open] .bp-ref-chevron {
+  transform: rotate(180deg);
+}
+
+.bp-ref-content {
+  border-top: 1px solid var(--color-border);
+  overflow-x: auto;
+  animation: bpFadeSlide var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.bp-table thead {
+  background-color: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bp-table th {
+  padding: 8px var(--space-xl);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+}
+
+.bp-table td {
+  padding: 10px var(--space-xl);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-primary);
+}
+
+.bp-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.bp-table-row {
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-table-row:hover {
+  background-color: var(--color-bg);
+}
+
+.bp-table-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.bp-table-row--active {
+  background-color: var(--color-accent-tint);
+}
+
+.bp-table-row--active:hover {
+  background-color: var(--color-accent-tint);
+}
+
+.bp-table-dec {
+  color: var(--color-secondary);
+}
+
+.bp-table-row--active .bp-table-dec {
+  color: var(--color-primary);
+}
+
+.bp-table-ascii {
+  font-weight: 600;
+}
+
+.bp-table-ascii--control {
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.bp-ref-note {
+  padding: 9px var(--space-xl);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+/* Animations */
+@keyframes bpFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bpPulseConfirm {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.985);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Responsive: Tablet (<= 768px) */
+@media (max-width: 768px) {
+  .bp-main {
+    padding: var(--space-xl) var(--space-lg) var(--space-2xl);
+  }
+}
+
+/* Responsive: Mobile (<= 600px, targeting 375px cleanly) */
+@media (max-width: 600px) {
+  .bp-header-inner {
+    padding: 0 var(--space-lg);
+  }
+
+  .bp-brand-name {
+    font-size: 17.5px;
+  }
+
+  .bp-descriptor {
+    display: none;
+  }
+
+  .bp-header-divider {
+    display: none;
+  }
+
+  .bp-history-trigger {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .bp-drawer {
+    width: 100vw;
+    border-left: 0;
+  }
+
+  .bp-history-action-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .bp-icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .bp-clear-all-btn,
+  .bp-confirm-cancel,
+  .bp-confirm-clear {
+    min-height: 44px;
+  }
+
+  .bp-main {
+    padding: var(--space-lg) var(--space-lg) var(--space-2xl);
+    gap: var(--space-lg);
+  }
+
+  .bp-workspace {
+    padding: 20px var(--space-lg);
+    gap: 20px;
+  }
+
+  .bp-segment-btn {
+    padding: 10px var(--space-sm);
+    font-size: 13px;
+    min-height: 44px;
+  }
+
+  .bp-clear-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .bp-chip {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .bp-action-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .bp-convert-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .bp-hints {
+    justify-content: center;
+  }
+
+  .bp-copy-btn {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+
+  .bp-result-panel {
+    padding: var(--space-lg);
+  }
+
+  .bp-result-meta-grid,
+  .bp-result-meta-grid--3 {
+    grid-template-columns: 1fr;
+    gap: var(--space-sm);
+  }
+
+  .bp-meta-cell {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-md);
+  }
+
+  .bp-meta-value {
+    text-align: right;
+  }
+
+  .bp-bit-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .bp-ref summary {
+    padding: 12px var(--space-lg);
+    min-height: 48px;
+  }
+
+  .bp-table th,
+  .bp-table td,
+  .bp-ref-note {
+    padding-left: var(--space-lg);
+    padding-right: var(--space-lg);
+  }
+}
+
+/* ==========================================================================
+   Advanced Features — Multi-Format Preview, Bit Visualizer, Byte Breakdown,
+   Error Intelligence, ASCII Explorer & Shortcuts Modal
+   ========================================================================== */
+
+.bp-nav-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  min-height: 32px;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-nav-btn--icon {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.bp-nav-btn:hover {
+  background-color: var(--color-bg);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
+
+.bp-nav-btn--active {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+.bp-nav-btn--active .bp-history-badge {
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+}
+
+.bp-subhead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.bp-subtle-meta {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-secondary);
+}
+
+/* Error Intelligence groups & suggestions */
+.bp-error-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.bp-group-pill {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.bp-group-pill--ok {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+}
+
+.bp-group-pill--bad {
+  background-color: #fee2e2;
+  border: 1px solid var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.bp-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bp-error-action-btn {
+  appearance: none;
+  padding: 4px 10px;
+  min-height: 28px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-error-border);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-error-action-btn:hover {
+  background-color: var(--color-bg);
+  border-color: var(--color-border-strong);
+}
+
+/* Feature 03 & 05 — Multi-Format Preview & Grouping Toggle */
+.bp-multiformat-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: bpFadeSlide var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  gap: 2px;
+}
+
+.bp-group-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-group-btn:hover:not(.bp-group-btn--active) {
+  color: var(--color-primary);
+}
+
+.bp-group-btn--active {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.bp-format-table {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+.bp-format-row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.bp-format-row:first-child {
+  border-top: 0;
+}
+
+.bp-format-row--primary {
+  background-color: #fafaf9;
+}
+
+.bp-format-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-secondary);
+}
+
+.bp-format-value-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bp-format-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bp-format-value--ascii {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+.bp-format-value--muted {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.bp-format-note {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  color: var(--color-secondary);
+}
+
+.bp-incomplete-bits {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  background-color: var(--color-warn-bg);
+  border: 1px dashed var(--color-warn-border);
+  color: var(--color-warn-text);
+}
+
+.bp-format-action {
+  display: flex;
+  align-items: center;
+}
+
+.bp-mini-copy {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-mini-copy:hover:not(:disabled) {
+  background-color: var(--color-bg);
+  border-color: var(--color-border-strong);
+  color: var(--color-primary);
+}
+
+.bp-mini-copy:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.bp-mini-copy--copied {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+/* Feature 02 — Interactive Bit Visualizer */
+.bp-visualizer-bytes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bp-vis-byte {
+  padding: 12px 14px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out-expo),
+    background-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-vis-byte:hover {
+  border-color: var(--color-border-strong);
+}
+
+.bp-vis-byte--selected {
+  border-color: var(--color-accent);
+  background-color: #fffbfa;
+}
+
+.bp-vis-byte--incomplete {
+  border-style: dashed;
+  border-color: var(--color-warn-border);
+}
+
+.bp-vis-byte-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.bp-vis-byte-label {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.bp-vis-byte-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-secondary);
+}
+
+.bp-vis-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bp-vis-row--wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bp-vis-bit {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  min-height: 54px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out-expo),
+    border-color var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo),
+    transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-vis-bit--num {
+  min-width: 60px;
+  flex: 1 1 60px;
+  max-width: 96px;
+  padding: 8px 6px;
+}
+
+.bp-vis-bit:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-primary);
+  transform: translateY(-1px);
+}
+
+.bp-vis-bit:active {
+  transform: scale(0.97);
+}
+
+.bp-vis-bit--active {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+.bp-vis-bit--active:hover {
+  border-color: var(--color-accent-hover);
+}
+
+.bp-vis-digit {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.bp-vis-pos,
+.bp-vis-pow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--color-secondary);
+}
+
+.bp-vis-contrib {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-secondary);
+}
+
+.bp-vis-bit--active .bp-vis-contrib,
+.bp-vis-bit--active .bp-vis-pos {
+  color: var(--color-primary);
+}
+
+/* Feature 04 — Compact Positional & Per-Character Breakdown Tables */
+.bp-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-surface);
+  overflow-x: auto;
+}
+
+.bp-compact-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.bp-compact-table thead {
+  background-color: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bp-compact-table th {
+  padding: 8px 14px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+}
+
+.bp-compact-table td {
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 12.5px;
+  color: var(--color-primary);
+}
+
+.bp-compact-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.bp-mono-cell {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-num-col {
+  text-align: right;
+}
+
+.bp-pos-row--active {
+  background-color: #fffbfa;
+}
+
+.bp-contrib-cell {
+  font-weight: 600;
+}
+
+.bp-bit-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-secondary);
+  font-weight: 600;
+}
+
+.bp-bit-pill--active {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+}
+
+.bp-byte-row {
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out-expo);
+}
+
+.bp-byte-row:hover {
+  background-color: var(--color-bg);
+}
+
+.bp-byte-row--selected {
+  background-color: var(--color-accent-tint);
+}
+
+.bp-byte-row--selected:hover {
+  background-color: var(--color-accent-tint);
+}
+
+.bp-char-glyph {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bp-byte-calc-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.bp-byte-calc-eq {
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.bp-byte-calc-sum {
+  color: var(--color-secondary);
+}
+
+/* Feature 08 — Reference Footer & ASCII Explorer Drawer */
+.bp-ref-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding: 10px var(--space-xl);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.bp-ref-note-inline {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-secondary);
+}
+
+.bp-text-link-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--color-accent);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bp-text-link-btn:hover {
+  text-decoration: underline;
+}
+
+.bp-drawer--wide {
+  width: min(480px, 100vw);
+}
+
+.bp-explorer-controls {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.bp-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--color-secondary);
+}
+
+.bp-search-wrap svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+
+.bp-search-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px 8px 34px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+}
+
+.bp-search-input:focus {
+  outline: none;
+  background-color: var(--color-surface);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.bp-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bp-filter-btn {
+  appearance: none;
+  padding: 4px 10px;
+  min-height: 28px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bp-filter-btn:hover {
+  color: var(--color-primary);
+}
+
+.bp-filter-btn--active {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.bp-explorer-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.bp-explorer-table thead {
+  position: sticky;
+  top: 0;
+  background-color: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  z-index: 1;
+}
+
+.bp-explorer-table th {
+  padding: 8px 14px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+}
+
+.bp-explorer-table td {
+  padding: 7px 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 12.5px;
+}
+
+.bp-explorer-row:hover {
+  background-color: #fafaf9;
+}
+
+.bp-explorer-load-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.bp-explorer-load-btn:hover {
+  background-color: var(--color-accent-tint);
+}
+
+.bp-action-col {
+  text-align: right;
+  width: 56px;
+}
+
+/* Feature 07 — Keyboard Shortcuts Modal */
+.bp-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+}
+
+.bp-modal {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-workspace);
+  box-shadow: 0 12px 32px rgba(24, 24, 27, 0.08);
+  overflow: hidden;
+  animation: bpFadeSlide var(--duration-panel) var(--ease-out-expo);
+}
+
+.bp-modal-body {
+  padding: 8px 20px 18px;
+}
+
+.bp-shortcut-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bp-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.bp-shortcut-row:first-child {
+  border-top: 0;
+}
+
+.bp-shortcut-action {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--color-primary);
+}
+
+.bp-shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Responsive refinements for advanced components */
+@media (max-width: 600px) {
+  .bp-nav-btn {
+    min-height: 40px;
+    padding: 6px 8px;
+  }
+
+  .bp-nav-btn--icon {
+    width: 38px;
+  }
+
+  .bp-nav-label {
+    font-size: 12.5px;
+  }
+
+  .bp-format-row {
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+  }
+
+  .bp-format-label {
+    grid-column: 1 / -1;
+  }
+
+  .bp-vis-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .bp-vis-bit {
+    min-height: 48px;
+  }
+
+  .bp-drawer--wide {
+    width: 100vw;
+    border-left: 0;
+  }
+
+  .bp-ref-footer {
+    padding-left: var(--space-lg);
+    padding-right: var(--space-lg);
+  }
+
+  .bp-explorer-table th,
+  .bp-explorer-table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+/* ==========================================================================
+   Full-Viewport Intro Video Screen
+   Clean edge-to-edge presentation with non-destructive crop removing
+   embedded bottom-right Gemini watermark and top generated bar.
+   ========================================================================== */
+
+.bp-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: #03090c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 450ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bp-intro--fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bp-intro-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #03090c;
+}
+
+.bp-intro-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 44%;
+  /* Non-destructive crop: removes bottom ~15% (Gemini watermark & corner icon)
+     and top ~11% (generated top bar) without blur patches or black borders. */
+  transform: scale(1.36);
+  transform-origin: center 44%;
+  display: block;
+  border: 0;
+  outline: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Portrait / narrow viewports: same pixel-exact crop inside 16:9 frame */
+@media (orientation: portrait), (max-width: 700px) {
+  .bp-intro-frame {
+    position: relative;
+    width: 100vw;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
+
+  .bp-intro-video {
+    position: static;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 44%;
+    transform: scale(1.36);
+    transform-origin: center 44%;
+  }
+}
+
+    </style>
+  </head>
+  <body>
+    <div class="bp-shell">
+      <header class="bp-header">
+        <div class="bp-header-inner">
+          <div class="bp-brand">
+            <svg class="bp-brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="1" y="1" width="22" height="22" rx="5.5" fill="#18181B" />
+              <rect x="5.9" y="7" width="5.6" height="10" rx="2.8" stroke="#FFFFFF" stroke-width="1.8" />
+              <rect x="14.75" y="7" width="2.4" height="10" rx="1.2" fill="#EA580C" />
+            </svg>
+            <span class="bp-brand-name">BitParse</span>
+          </div>
+
+          <nav class="bp-header-right" aria-label="Utility tools">
+            <button id="explorer-toggle-btn" type="button" class="bp-nav-btn" aria-expanded="false" aria-controls="ascii-explorer-panel">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="9" x2="9" y2="21" />
+              </svg>
+              <span class="bp-nav-label">ASCII</span>
+            </button>
+
+            <button id="history-toggle-btn" type="button" class="bp-nav-btn" aria-expanded="false" aria-controls="history-panel">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" />
+              </svg>
+              <span class="bp-nav-label">History</span>
+              <span id="history-badge" class="bp-history-badge" hidden>0</span>
+            </button>
+
+            <button id="shortcuts-toggle-btn" type="button" class="bp-nav-btn bp-nav-btn--icon" aria-expanded="false" aria-controls="shortcuts-modal" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <line x1="6" y1="8" x2="6.01" y2="8" /><line x1="10" y1="8" x2="10.01" y2="8" /><line x1="14" y1="8" x2="14.01" y2="8" /><line x1="18" y1="8" x2="18.01" y2="8" />
+                <line x1="6" y1="12" x2="6.01" y2="12" /><line x1="10" y1="12" x2="10.01" y2="12" /><line x1="14" y1="12" x2="14.01" y2="12" /><line x1="18" y1="12" x2="18.01" y2="12" />
+                <line x1="7" y1="16" x2="17" y2="16" />
+              </svg>
+            </button>
+
+            <span class="bp-header-divider" aria-hidden="true"></span>
+            <span class="bp-descriptor">BASE-2</span>
+          </nav>
+        </div>
+      </header>
+
+      <main class="bp-main">
+        <section class="bp-workspace" aria-label="Binary converter workspace">
+          <div class="bp-mode-group">
+            <span class="bp-section-label" id="converter-mode-label">Converter Mode</span>
+            <div class="bp-segmented" role="tablist" aria-labelledby="converter-mode-label">
+              <button id="tab-number" type="button" role="tab" aria-selected="true" aria-controls="converter-result-region" tabindex="0" class="bp-segment-btn">To Number</button>
+              <button id="tab-ascii" type="button" role="tab" aria-selected="false" aria-controls="converter-result-region" tabindex="-1" class="bp-segment-btn">To Letter (ASCII)</button>
+            </div>
+          </div>
+
+          <div class="bp-input-section">
+            <div class="bp-input-header">
+              <label for="binary-input" class="bp-input-label">Binary Input (0s and 1s only)</label>
+              <div class="bp-input-meta">
+                <span id="bit-counter" class="bp-counter" aria-label="0 binary bits entered">0 bits</span>
+                <button id="clear-btn" type="button" class="bp-clear-btn" disabled>Clear</button>
+              </div>
+            </div>
+            <textarea id="binary-input" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" inputmode="text" aria-invalid="false" placeholder="1010 or 1010 1100" class="bp-textarea"></textarea>
+            <div id="error-live" aria-live="polite"></div>
+            <div class="bp-examples" id="example-chips"><span class="bp-examples-label">Examples:</span></div>
+          </div>
+
+          <div class="bp-action-row">
+            <button id="convert-btn" type="button" class="bp-convert-btn">Convert</button>
+            <div class="bp-hints" id="shortcut-hints" aria-label="Keyboard shortcuts"></div>
+          </div>
+
+          <hr class="bp-divider" />
+
+          <section id="converter-result-region" class="bp-result-section" aria-label="Conversion result">
+            <div class="bp-result-header">
+              <span id="result-heading" class="bp-eyebrow">Output</span>
+              <button id="copy-btn" type="button" class="bp-copy-btn" disabled aria-label="Copy converted result">
+                <span id="copy-icon-slot"></span>
+                <span id="copy-label">Copy Result</span>
+              </button>
+            </div>
+            <div id="result-panel" class="bp-result-panel" aria-live="polite"></div>
+            <div id="result-notices" class="bp-notices"></div>
+          </section>
+
+          <div id="multiformat-slot"></div>
+          <div id="visualizer-slot"></div>
+          <div id="breakdown-slot"></div>
+        </section>
+
+        <details id="reference-details" class="bp-ref">
+          <summary>
+            <span class="bp-ref-title-group">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="3" y1="15" x2="21" y2="15" /><line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
+              </svg>
+              <span class="bp-ref-title">Quick Reference: Binary, Decimal, Hex &amp; ASCII</span>
+            </span>
+            <svg class="bp-ref-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
+          <div class="bp-ref-content">
+            <table class="bp-table">
+              <thead>
+                <tr><th scope="col">Binary</th><th scope="col" class="bp-num-col">Decimal</th><th scope="col" class="bp-num-col">Hex</th><th scope="col">ASCII</th></tr>
+              </thead>
+              <tbody id="ref-tbody"></tbody>
+            </table>
+            <div class="bp-ref-footer">
+              <span class="bp-ref-note-inline">Select any row to load it in ASCII mode.</span>
+              <button id="open-explorer-btn" type="button" class="bp-text-link-btn">Browse all 128 ASCII codes →</button>
+            </div>
+          </div>
+        </details>
+
+        <div id="sr-announcer" class="sr-only" aria-live="polite" role="status"></div>
+      </main>
+
+      <div id="history-drawer-slot"></div>
+      <div id="explorer-drawer-slot"></div>
+      <div id="shortcuts-modal-slot"></div>
+      <div id="intro-slot"></div>
+    </div>
+
+    <script>
+      const EXAMPLE_PRESETS = [
+        { id: 'ascii-a', label: '01000001 → A', input: '01000001', mode: 'ascii' },
+        { id: 'num-10', label: '1010 → 10', input: '1010', mode: 'number' },
+        { id: 'ascii-hi', label: '01001000 01101001 → Hi', input: '01001000 01101001', mode: 'ascii' },
+      ];
+
+      const ASCII_CONTROL_NAMES = {
+        0:{abbr:'NUL',name:'Null'},1:{abbr:'SOH',name:'Start of Heading'},2:{abbr:'STX',name:'Start of Text'},
+        3:{abbr:'ETX',name:'End of Text'},4:{abbr:'EOT',name:'End of Transmission'},5:{abbr:'ENQ',name:'Enquiry'},
+        6:{abbr:'ACK',name:'Acknowledge'},7:{abbr:'BEL',name:'Bell'},8:{abbr:'BS',name:'Backspace'},
+        9:{abbr:'HT',name:'Horizontal Tab'},10:{abbr:'LF',name:'Line Feed (Newline)'},11:{abbr:'VT',name:'Vertical Tab'},
+        12:{abbr:'FF',name:'Form Feed'},13:{abbr:'CR',name:'Carriage Return'},14:{abbr:'SO',name:'Shift Out'},
+        15:{abbr:'SI',name:'Shift In'},16:{abbr:'DLE',name:'Data Link Escape'},17:{abbr:'DC1',name:'Device Control 1'},
+        18:{abbr:'DC2',name:'Device Control 2'},19:{abbr:'DC3',name:'Device Control 3'},20:{abbr:'DC4',name:'Device Control 4'},
+        21:{abbr:'NAK',name:'Negative Acknowledge'},22:{abbr:'SYN',name:'Synchronous Idle'},23:{abbr:'ETB',name:'End of Transmission Block'},
+        24:{abbr:'CAN',name:'Cancel'},25:{abbr:'EM',name:'End of Medium'},26:{abbr:'SUB',name:'Substitute'},
+        27:{abbr:'ESC',name:'Escape'},28:{abbr:'FS',name:'File Separator'},29:{abbr:'GS',name:'Group Separator'},
+        30:{abbr:'RS',name:'Record Separator'},31:{abbr:'US',name:'Unit Separator'},127:{abbr:'DEL',name:'Delete'},
+      };
+
+      const HISTORY_STORAGE_KEY = 'bitparse.history.v1';
+      const MAX_HISTORY_ITEMS = 50;
+      const MAX_TILE_BITS = 16;
+      const MAX_DISPLAY_ACTIVE_TERMS = 24;
+      const MAX_INTERACTIVE_BITS = 64;
+      const AUTO_SAVE_DELAY_MS = 900;
+      const MOD_LABEL = /mac/i.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
+
+      const COPY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      const CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      const COPY_SM_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      const CHECK_SM_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      const ALERT_SVG = '<svg class="bp-alert-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+      const WARN_SVG = '<svg class="bp-alert-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+      const CLOSE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+      const CLOCK_SVG_LG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
+      const TRASH_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+      const SEARCH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+
+      function esc(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      }
+
+      function describePrintableAscii(code, ch) {
+        if (code === 32) return 'SPACE';
+        if (code >= 65 && code <= 90) return 'UPPERCASE LATIN ' + ch;
+        if (code >= 97 && code <= 122) return 'LOWERCASE LATIN ' + ch;
+        if (code >= 48 && code <= 57) return 'DIGIT ' + ch;
+        return 'ASCII SYMBOL ' + ch;
+      }
+
+      const STANDARD_ASCII_TABLE = (() => {
+        const rows = [];
+        for (let code = 0; code <= 127; code++) {
+          const binary = code.toString(2).padStart(8, '0');
+          const hex = code.toString(16).toUpperCase().padStart(2, '0');
+          const ctrl = ASCII_CONTROL_NAMES[code];
+          if (ctrl) rows.push({ binary, decimal: code, hex, display: ctrl.abbr, name: ctrl.name, isControl: true, isPrintable: false });
+          else if (code === 32) rows.push({ binary, decimal: code, hex, display: 'Space', name: 'Space', isControl: false, isPrintable: true });
+          else { const ch = String.fromCharCode(code); rows.push({ binary, decimal: code, hex, display: ch, name: describePrintableAscii(code, ch), isControl: false, isPrintable: true }); }
+        }
+        return rows;
+      })();
+
+      const REFERENCE_ROWS = [
+        STANDARD_ASCII_TABLE[10], STANDARD_ASCII_TABLE[32], STANDARD_ASCII_TABLE[48],
+        STANDARD_ASCII_TABLE[65], STANDARD_ASCII_TABLE[72], STANDARD_ASCII_TABLE[97], STANDARD_ASCII_TABLE[105],
+      ];
+
+      function toSuperscript(v) {
+        const m = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+        return String(v).split('').map((d) => m[d] || d).join('');
+      }
+      function formatCharForError(ch) {
+        const c = ch.codePointAt(0) || 0;
+        return (c < 32 || c === 127) ? 'U+' + c.toString(16).toUpperCase().padStart(4, '0') : ch;
+      }
+      function findInvalidOccurrences(input) {
+        const occ = []; let pos = 1;
+        for (const ch of input) {
+          if (ch !== '0' && ch !== '1' && !/\s/.test(ch)) occ.push({ char: ch, label: formatCharForError(ch), position: pos });
+          pos++;
+        }
+        return occ;
+      }
+      function findInvalidCharacters(input) {
+        const seen = new Set(); const out = [];
+        for (const o of findInvalidOccurrences(input)) { if (!seen.has(o.char)) { seen.add(o.char); out.push(o.char); } }
+        return out;
+      }
+      function formatInvalidCharsParts(invalidChars, occurrences) {
+        const f = invalidChars.map((ch) => "'" + formatCharForError(ch) + "'");
+        const title = f.length === 1 ? 'Invalid character ' + f[0] + ' detected.' : 'Invalid characters ' + f.join(', ') + ' detected.';
+        let posText = '';
+        if (occurrences.length === 1) posText = ' at position ' + occurrences[0].position;
+        else if (occurrences.length > 1) posText = ' at positions ' + occurrences.slice(0, 4).map((o) => o.position).join(', ') + (occurrences.length > 4 ? ' (+' + (occurrences.length - 4) + ' more)' : '');
+        return { title, detail: 'Enter only 0s and 1s (found' + posText + '). Spaces may be used to separate bytes.' };
+      }
+      function stripInvalidCharacters(raw) { return raw.replace(/[^01\s]/g, ''); }
+      function groupBinaryBytes(normalizedBits) {
+        const completeBytes = [];
+        const fullLength = Math.floor(normalizedBits.length / 8) * 8;
+        for (let i = 0; i < fullLength; i += 8) completeBytes.push(normalizedBits.slice(i, i + 8));
+        const incompleteBits = normalizedBits.slice(fullLength);
+        const groupedDisplay = incompleteBits ? (completeBytes.length ? completeBytes.join(' ') + ' ' + incompleteBits : incompleteBits) : completeBytes.join(' ');
+        return { completeBytes, incompleteBits, groupedDisplay, continuousDisplay: normalizedBits, totalBits: normalizedBits.length, hasIncomplete: incompleteBits.length > 0 };
+      }
+      function toggleBitAt(rawInput, targetBitIndex) {
+        let seen = 0; const chars = Array.from(rawInput);
+        for (let i = 0; i < chars.length; i++) {
+          if (chars[i] === '0' || chars[i] === '1') {
+            if (seen === targetBitIndex) { chars[i] = chars[i] === '0' ? '1' : '0'; break; }
+            seen++;
+          }
+        }
+        return chars.join('');
+      }
+      function formatBitCounter(n) {
+        if (n === 0) return '0 bits';
+        const b = n === 1 ? '1 bit' : n + ' bits';
+        if (n % 8 === 0) { const by = n / 8; return b + ' · ' + (by === 1 ? '1 byte' : by + ' bytes'); }
+        return b;
+      }
+      function buildByteSummary(bits, index, startBitIndex) {
+        const isComplete = bits.length === 8;
+        const activeExponents = []; const activeValues = [];
+        for (let i = 0; i < bits.length; i++) { if (bits[i] === '1') { const exp = bits.length - 1 - i; activeExponents.push(exp); activeValues.push(2 ** exp); } }
+        const sumEquation = activeValues.length ? activeValues.join(' + ') + ' = ' + parseInt(bits, 2) : '0 = 0';
+        if (!isComplete) {
+          const d = parseInt(bits, 2);
+          return { index, bits, startBitIndex, isComplete: false, decimal: d, hex: d.toString(16).toUpperCase(), char: '', displayLabel: 'Incomplete (' + bits.length + '/8 bits)', description: 'Needs ' + (8 - bits.length) + ' more bits', isPrintable: false, isSpace: false, isControl: false, isOutOfRange: false, activeExponents, activeValues, sumEquation };
+        }
+        const decimal = parseInt(bits, 2); const hex = decimal.toString(16).toUpperCase().padStart(2, '0');
+        if (decimal > 127) return { index, bits, startBitIndex, isComplete: true, decimal, hex, char: '', displayLabel: 'Out of range (' + decimal + ')', description: 'Decimal ' + decimal + ' exceeds standard 7-bit ASCII (0–127)', isPrintable: false, isSpace: false, isControl: false, isOutOfRange: true, activeExponents, activeValues, sumEquation };
+        const ctrl = ASCII_CONTROL_NAMES[decimal];
+        if (ctrl) return { index, bits, startBitIndex, isComplete: true, decimal, hex, char: String.fromCharCode(decimal), displayLabel: ctrl.abbr, description: ctrl.name + ' (control character)', isPrintable: false, isSpace: false, isControl: true, isOutOfRange: false, controlName: ctrl.abbr, activeExponents, activeValues, sumEquation };
+        const ch = String.fromCharCode(decimal); const isSpace = decimal === 32;
+        return { index, bits, startBitIndex, isComplete: true, decimal, hex, char: ch, displayLabel: isSpace ? 'Space' : ch, description: describePrintableAscii(decimal, ch), isPrintable: true, isSpace, isControl: false, isOutOfRange: false, activeExponents, activeValues, sumEquation };
+      }
+      function buildMultiFormatPreview(normalizedBits, bigValue, grouping) {
+        const decimal = bigValue.toString(10); const hex = bigValue.toString(16).toUpperCase();
+        if (grouping.hasIncomplete || grouping.completeBytes.length === 0) {
+          return { binaryContinuous: grouping.continuousDisplay, binaryGrouped: grouping.groupedDisplay, decimal, hex, asciiText: null, asciiDisplay: 'Requires 8-bit groups (' + normalizedBits.length + ' bits entered)', asciiCopyText: null, asciiStatus: 'incomplete', asciiNote: 'Pad or separate into complete 8-bit bytes for ASCII decoding.' };
+        }
+        const summaries = grouping.completeBytes.map((b, i) => buildByteSummary(b, i, i * 8));
+        const hasOut = summaries.some((c) => c.isOutOfRange); const hasCtrl = summaries.some((c) => c.isControl); const allOut = summaries.every((c) => c.isOutOfRange);
+        const display = summaries.map((c) => c.isPrintable ? c.char : (c.isControl ? '[' + c.controlName + ']' : '[?' + c.decimal + ']')).join('');
+        return { binaryContinuous: grouping.continuousDisplay, binaryGrouped: grouping.groupedDisplay, decimal, hex, asciiText: summaries.map((c) => c.isPrintable ? c.char : '').join(''), asciiDisplay: display, asciiCopyText: allOut ? null : display, asciiStatus: hasOut ? 'out-of-range' : (hasCtrl ? 'control' : 'ready'), asciiNote: hasOut ? 'Contains byte(s) > 127 outside standard 7-bit ASCII.' : (hasCtrl ? 'Contains non-printable ASCII control character(s).' : undefined) };
+      }
+      function convertBinaryToNumber(rawInput) {
+        const trimmed = rawInput.trim();
+        if (!trimmed.length) return { status: 'empty', mode: 'number', bitCount: 0 };
+        const occ = findInvalidOccurrences(rawInput);
+        if (occ.length) {
+          const inv = findInvalidCharacters(rawInput); const parts = formatInvalidCharsParts(inv, occ);
+          return { status: 'error', mode: 'number', errorType: 'invalid-chars', title: parts.title, detail: parts.detail, message: parts.title + ' ' + parts.detail, invalidChars: inv, invalidOccurrences: occ, completeBytes: [], incompleteGroups: [], bitCount: 0, suggestions: [{ label: 'Remove invalid characters', action: 'remove-invalid' }, { label: 'Clear input', action: 'clear' }] };
+        }
+        const normalizedBits = rawInput.replace(/\s+/g, ''); const bitCount = normalizedBits.length;
+        const bigValue = BigInt('0b' + normalizedBits); const decimal = bigValue.toString(10); const hex = bigValue.toString(16).toUpperCase();
+        const grouping = groupBinaryBytes(normalizedBits); const showTiles = bitCount <= MAX_TILE_BITS;
+        const terms = []; const activePowers = []; let totalActiveBits = 0;
+        for (let i = 0; i < bitCount; i++) {
+          const bit = normalizedBits[i]; const exp = bitCount - 1 - i; const isActive = bit === '1';
+          if (isActive) { totalActiveBits++; if (activePowers.length < MAX_DISPLAY_ACTIVE_TERMS) activePowers.push({ exponent: exp, value: (2n ** BigInt(exp)).toString(10) }); }
+          if (showTiles) { const pv = (2n ** BigInt(exp)).toString(10); terms.push({ bit, bitIndex: i, exponent: exp, powerValue: pv, contribution: isActive ? pv : '0', isActive }); }
+        }
+        const truncatedTerms = totalActiveBits > MAX_DISPLAY_ACTIVE_TERMS;
+        const displayLeft = normalizedBits.length <= 32 ? normalizedBits : normalizedBits.slice(0, 12) + '…' + normalizedBits.slice(-8) + ' (' + bitCount + ' bits)';
+        let equation;
+        if (totalActiveBits === 0) equation = displayLeft + ' = 0';
+        else if (truncatedTerms) equation = displayLeft + ' = ' + activePowers.slice(0, 4).map((p) => p.value.length > 10 ? '2' + toSuperscript(p.exponent) : p.value).join(' + ') + ' + … (' + totalActiveBits + ' active powers of 2) = ' + decimal;
+        else equation = displayLeft + ' = ' + activePowers.map((p) => bitCount <= 20 ? p.value : '2' + toSuperscript(p.exponent)).join(' + ') + ' = ' + decimal;
+        const bytes = grouping.completeBytes.map((b, i) => buildByteSummary(b, i, i * 8));
+        if (grouping.incompleteBits) bytes.push(buildByteSummary(grouping.incompleteBits, bytes.length, grouping.completeBytes.length * 8));
+        return { status: 'success', mode: 'number', rawInput: trimmed, normalizedBits, bitCount, grouping, decimal, hex, terms, showTiles, activePowers, totalActiveBits, truncatedTerms, equation, copyText: decimal, multiFormat: buildMultiFormatPreview(normalizedBits, bigValue, grouping), bytes };
+      }
+      function convertBinaryToAscii(rawInput) {
+        const trimmed = rawInput.trim();
+        if (!trimmed.length) return { status: 'empty', mode: 'ascii', bitCount: 0 };
+        const occ = findInvalidOccurrences(rawInput);
+        if (occ.length) {
+          const inv = findInvalidCharacters(rawInput); const parts = formatInvalidCharsParts(inv, occ);
+          return { status: 'error', mode: 'ascii', errorType: 'invalid-chars', title: parts.title, detail: parts.detail, message: parts.title + ' ' + parts.detail, invalidChars: inv, invalidOccurrences: occ, completeBytes: [], incompleteGroups: [], bitCount: 0, suggestions: [{ label: 'Remove invalid characters', action: 'remove-invalid' }, { label: 'Clear input', action: 'clear' }] };
+        }
+        const tokens = trimmed.split(/\s+/); const normalizedBits = tokens.join(''); const bitCount = normalizedBits.length;
+        const completeBytes = []; const incompleteGroups = []; let running = 0;
+        if (tokens.length === 1) {
+          const s = tokens[0]; const fc = Math.floor(s.length / 8);
+          for (let i = 0; i < fc; i++) completeBytes.push(buildByteSummary(s.slice(i * 8, i * 8 + 8), i, i * 8));
+          const rem = s.slice(fc * 8);
+          if (rem.length) incompleteGroups.push({ groupNumber: fc + 1, bits: rem, missingBits: 8 - rem.length });
+        } else {
+          tokens.forEach((tok, idx) => {
+            if (tok.length % 8 === 0) { for (let off = 0; off < tok.length; off += 8) completeBytes.push(buildByteSummary(tok.slice(off, off + 8), completeBytes.length, running + off)); }
+            else incompleteGroups.push({ groupNumber: idx + 1, bits: tok, missingBits: 8 - (tok.length % 8) });
+            running += tok.length;
+          });
+        }
+        if (incompleteGroups.length) {
+          const f = incompleteGroups[0];
+          const title = incompleteGroups.length === 1 ? 'Incomplete byte detected.' : incompleteGroups.length + ' incomplete byte groups detected.';
+          const detail = (tokens.length === 1 && completeBytes.length === 0)
+            ? "ASCII conversion requires groups of exactly 8 bits. Add " + f.missingBits + " more " + (f.missingBits === 1 ? 'bit' : 'bits') + " to complete '" + f.bits + "'."
+            : "ASCII conversion requires groups of exactly 8 bits. Group " + f.groupNumber + " ('" + f.bits + "') has " + (f.bits.length % 8) + " bits and needs " + f.missingBits + " more " + (f.missingBits === 1 ? 'bit' : 'bits') + ".";
+          return { status: 'error', mode: 'ascii', errorType: 'incomplete-chunks', title, detail, message: title + ' ' + detail, invalidChars: [], invalidOccurrences: [], completeBytes, incompleteGroups, bitCount, suggestions: [{ label: 'Switch to Decimal', action: 'switch-to-number' }, { label: 'Clear input', action: 'clear' }] };
+        }
+        const grouping = groupBinaryBytes(normalizedBits); const bigValue = BigInt('0b' + normalizedBits);
+        const decimal = bigValue.toString(10); const hex = bigValue.toString(16).toUpperCase();
+        const hasCtrl = completeBytes.some((c) => c.isControl); const hasOut = completeBytes.some((c) => c.isOutOfRange); const allOut = completeBytes.every((c) => c.isOutOfRange);
+        const warnings = [];
+        if (hasCtrl) { const cs = completeBytes.filter((c) => c.isControl); warnings.push('Non-printable ASCII control character' + (cs.length > 1 ? 's' : '') + ' detected: ' + cs.map((c) => c.controlName + ' (' + c.decimal + ')').filter((v,i,a)=>a.indexOf(v)===i).join(', ') + '.'); }
+        if (hasOut) { const os = completeBytes.filter((c) => c.isOutOfRange); warnings.push('Value' + (os.length > 1 ? 's' : '') + ' ' + os.map((c)=>String(c.decimal)).filter((v,i,a)=>a.indexOf(v)===i).join(', ') + ' ' + (os.length > 1 ? 'are' : 'is') + ' greater than 127 and outside standard 7-bit ASCII (0–127).'); }
+        const text = completeBytes.map((c) => c.isPrintable ? c.char : '').join('');
+        const copyText = completeBytes.map((c) => c.isPrintable ? c.char : (c.isControl ? '[' + c.controlName + ']' : '[?' + c.decimal + ']')).join('');
+        const summaryTag = completeBytes.length === 1 ? (completeBytes[0].isOutOfRange ? 'OUTSIDE ASCII (0–127)' : (completeBytes[0].isControl ? 'CONTROL · ' + completeBytes[0].controlName : completeBytes[0].description)) : completeBytes.length + ' BYTES';
+        return { status: 'success', mode: 'ascii', rawInput: trimmed, normalizedBits, bitCount, byteCount: completeBytes.length, grouping, decimal, hex, chunks: completeBytes, text, copyText, canCopy: !allOut, warnings, infoNotes: [], hasControlChars: hasCtrl, hasOutOfRange: hasOut, summaryTag, multiFormat: buildMultiFormatPreview(normalizedBits, bigValue, grouping) };
+      }
+      function convertBinary(raw, mode) { return mode === 'number' ? convertBinaryToNumber(raw) : convertBinaryToAscii(raw); }
+
+      // History storage helpers
+      function isValidHistoryRecord(v) {
+        return Boolean(v && typeof v === 'object' && typeof v.id === 'string' && v.id && typeof v.input === 'string' && v.input && typeof v.normalizedBits === 'string' && (v.mode === 'number' || v.mode === 'ascii') && typeof v.result === 'string' && typeof v.copyText === 'string' && typeof v.canCopy === 'boolean' && typeof v.createdAt === 'string' && !Number.isNaN(Date.parse(v.createdAt)));
+      }
+      function loadHistory() { try { const r = window.localStorage.getItem(HISTORY_STORAGE_KEY); if (!r) return []; const p = JSON.parse(r); return Array.isArray(p) ? p.filter(isValidHistoryRecord).slice(0, MAX_HISTORY_ITEMS) : []; } catch { return []; } }
+      function saveHistory(recs) { try { window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(recs.slice(0, MAX_HISTORY_ITEMS))); } catch {} }
+      function buildHistoryRecord(res) {
+        if (!res || res.status !== 'success') return null;
+        const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        if (res.mode === 'number') return { id, input: res.rawInput, normalizedBits: res.normalizedBits, mode: 'number', result: res.decimal, copyText: res.copyText, canCopy: true, createdAt: new Date().toISOString() };
+        return { id, input: res.rawInput, normalizedBits: res.normalizedBits, mode: 'ascii', result: res.canCopy ? res.copyText : res.chunks.map((c) => c.isOutOfRange ? '?' + c.decimal : c.displayLabel).join(''), copyText: res.copyText, canCopy: res.canCopy, createdAt: new Date().toISOString() };
+      }
+      function upsertHistoryRecord(cur, inc) { return [inc, ...cur.filter((i) => !(i.mode === inc.mode && i.input === inc.input))].slice(0, MAX_HISTORY_ITEMS); }
+      function fmtTime(iso) { try { return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } }
+
+      window.BitParseUtils = {
+        convertBinary, convertBinaryToNumber, convertBinaryToAscii, toggleBitAt, groupBinaryBytes,
+        findInvalidOccurrences, findInvalidCharacters, stripInvalidCharacters,
+        STANDARD_ASCII_TABLE, HISTORY_STORAGE_KEY, MAX_HISTORY_ITEMS,
+        loadHistory, saveHistory, buildHistoryRecord, upsertHistoryRecord,
+      };
+
+      const state = {
+        mode: 'number', input: '', grouped: true, selectedByteIndex: null,
+        copied: false, copyTimer: null, confirmTimer: null, autoSaveTimer: null,
+        mfCopiedKey: null, mfTimer: null,
+        historyOpen: false, confirmClearAll: false, historyCopiedId: null, historyCopyTimer: null,
+        explorerOpen: false, explorerQuery: '', explorerFilter: 'printable', explorerCopiedCode: null, explorerTimer: null,
+        shortcutsOpen: false,
+        history: loadHistory(),
+        result: { status: 'empty', mode: 'number', bitCount: 0 },
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const elTabNum = $('tab-number'), elTabAscii = $('tab-ascii'), elInput = $('binary-input');
+      const elCounter = $('bit-counter'), elClear = $('clear-btn'), elError = $('error-live');
+      const elChips = $('example-chips'), elConvert = $('convert-btn'), elHints = $('shortcut-hints');
+      const elResultHeading = $('result-heading'), elCopyBtn = $('copy-btn'), elCopyIcon = $('copy-icon-slot'), elCopyLabel = $('copy-label');
+      const elResultPanel = $('result-panel'), elNotices = $('result-notices');
+      const elMfSlot = $('multiformat-slot'), elVisSlot = $('visualizer-slot'), elBdSlot = $('breakdown-slot');
+      const elRefBody = $('ref-tbody'), elAnnouncer = $('sr-announcer');
+      const elHistBtn = $('history-toggle-btn'), elHistBadge = $('history-badge'), elHistSlot = $('history-drawer-slot');
+      const elExpBtn = $('explorer-toggle-btn'), elExpSlot = $('explorer-drawer-slot');
+      const elKeyBtn = $('shortcuts-toggle-btn'), elKeySlot = $('shortcuts-modal-slot');
+
+      elHints.innerHTML = '<span class="bp-hint"><kbd class="bp-kbd">' + MOD_LABEL + '</kbd>+<kbd class="bp-kbd">↵</kbd> Convert</span><span class="bp-hint"><kbd class="bp-kbd">' + MOD_LABEL + '</kbd>+<kbd class="bp-kbd">⇧</kbd>+<kbd class="bp-kbd">C</kbd> Copy</span>';
+
+      function announce(m) { elAnnouncer.textContent = ''; window.setTimeout(() => { elAnnouncer.textContent = m; }, 10); }
+      function cancelAutoSave() { if (state.autoSaveTimer) { window.clearTimeout(state.autoSaveTimer); state.autoSaveTimer = null; } }
+      function resetCopied() { if (state.copyTimer) { window.clearTimeout(state.copyTimer); state.copyTimer = null; } state.copied = false; }
+      function pulseConfirm() {
+        if (state.confirmTimer) window.clearTimeout(state.confirmTimer);
+        elConvert.classList.remove('bp-convert-btn--confirmed'); elResultPanel.classList.remove('bp-result-panel--confirmed');
+        void elConvert.offsetWidth;
+        elConvert.classList.add('bp-convert-btn--confirmed'); elResultPanel.classList.add('bp-result-panel--confirmed');
+        state.confirmTimer = window.setTimeout(() => { elConvert.classList.remove('bp-convert-btn--confirmed'); elResultPanel.classList.remove('bp-result-panel--confirmed'); state.confirmTimer = null; }, 220);
+      }
+      function recordConversion(res) { const e = buildHistoryRecord(res); if (!e) return; state.history = upsertHistoryRecord(state.history, e); saveHistory(state.history); renderNav(); if (state.historyOpen) renderHistoryDrawer(); }
+      function scheduleAutoSave() { cancelAutoSave(); const r = convertBinary(state.input, state.mode); if (r.status !== 'success') return; state.autoSaveTimer = window.setTimeout(() => { recordConversion(r); state.autoSaveTimer = null; }, AUTO_SAVE_DELAY_MS); }
+      async function writeClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { try { await navigator.clipboard.writeText(text); return true; } catch {} }
+        const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; } document.body.removeChild(ta); return ok;
+      }
+
+      function renderNav() {
+        elHistBtn.setAttribute('aria-expanded', String(state.historyOpen));
+        elHistBtn.className = 'bp-nav-btn' + (state.historyOpen ? ' bp-nav-btn--active' : '');
+        if (state.history.length > 0) { elHistBadge.hidden = false; elHistBadge.textContent = String(state.history.length); }
+        else { elHistBadge.hidden = true; }
+        elExpBtn.setAttribute('aria-expanded', String(state.explorerOpen));
+        elExpBtn.className = 'bp-nav-btn' + (state.explorerOpen ? ' bp-nav-btn--active' : '');
+        elKeyBtn.setAttribute('aria-expanded', String(state.shortcutsOpen));
+        elKeyBtn.className = 'bp-nav-btn bp-nav-btn--icon' + (state.shortcutsOpen ? ' bp-nav-btn--active' : '');
+      }
+
+      function renderChips() {
+        elChips.querySelectorAll('button').forEach((b) => b.remove());
+        for (const p of EXAMPLE_PRESETS) {
+          const btn = document.createElement('button'); btn.type = 'button';
+          btn.className = 'bp-chip' + (state.input.trim() === p.input && state.mode === p.mode ? ' bp-chip--active' : '');
+          btn.textContent = p.label;
+          btn.addEventListener('click', () => { cancelAutoSave(); state.mode = p.mode; state.input = p.input; elInput.value = p.input; state.selectedByteIndex = 0; resetCopied(); render(); recordConversion(state.result); pulseConfirm(); announce('Loaded example ' + p.label); elInput.focus(); });
+          elChips.appendChild(btn);
+        }
+      }
+
+      function renderMultiFormat(res) {
+        if (res.status !== 'success') { elMfSlot.innerHTML = ''; return; }
+        const { multiFormat, grouping } = res;
+        const binDisp = state.grouped ? multiFormat.binaryGrouped : multiFormat.binaryContinuous;
+        const rows = [
+          { key: 'binary', label: 'Binary', value: binDisp, copy: binDisp, note: (grouping.hasIncomplete && state.grouped) ? (grouping.completeBytes.length + ' full byte' + (grouping.completeBytes.length===1?'':'s') + ' + ' + grouping.incompleteBits.length + ' remaining bits') : '' },
+          { key: 'decimal', label: 'Decimal', value: multiFormat.decimal, copy: multiFormat.decimal, primary: res.mode === 'number' },
+          { key: 'hex', label: 'Hexadecimal', value: multiFormat.hex, copy: multiFormat.hex },
+          { key: 'ascii', label: 'ASCII', value: multiFormat.asciiDisplay, copy: multiFormat.asciiCopyText, muted: multiFormat.asciiStatus === 'incomplete' || multiFormat.asciiStatus === 'out-of-range', isAscii: multiFormat.asciiStatus === 'ready', primary: res.mode === 'ascii', note: multiFormat.asciiNote || '' },
+        ];
+        elMfSlot.innerHTML = '<section class="bp-multiformat-section" aria-label="Multi-format preview">' +
+          '<div class="bp-subhead-row"><span class="bp-eyebrow">All Formats</span>' +
+          '<div class="bp-group-toggle" role="group" aria-label="Binary grouping display">' +
+          '<button type="button" id="group-toggle-grouped" class="bp-group-btn' + (state.grouped ? ' bp-group-btn--active' : '') + '" aria-pressed="' + state.grouped + '">8-bit Grouped</button>' +
+          '<button type="button" id="group-toggle-continuous" class="bp-group-btn' + (!state.grouped ? ' bp-group-btn--active' : '') + '" aria-pressed="' + (!state.grouped) + '">Continuous</button>' +
+          '</div></div>' +
+          '<div class="bp-format-table" role="table">' + rows.map((r) => {
+            const isC = state.mfCopiedKey === r.key;
+            let valHtml = esc(r.value);
+            if (r.key === 'binary' && state.grouped && grouping.hasIncomplete) {
+              valHtml = (grouping.completeBytes.length ? '<span>' + grouping.completeBytes.join(' ') + ' </span>' : '') + '<span class="bp-incomplete-bits">' + grouping.incompleteBits + '</span>';
+            }
+            return '<div class="bp-format-row' + (r.primary ? ' bp-format-row--primary' : '') + '" role="row">' +
+              '<span class="bp-format-label" role="rowheader">' + r.label + '</span>' +
+              '<span class="bp-format-value-wrap" role="cell"><span class="bp-format-value' + (r.muted ? ' bp-format-value--muted' : '') + (r.isAscii ? ' bp-format-value--ascii' : '') + '">' + valHtml + '</span>' + (r.note ? '<span class="bp-format-note">' + esc(r.note) + '</span>' : '') + '</span>' +
+              '<span class="bp-format-action" role="cell"><button type="button" data-mf-copy="' + r.key + '" class="bp-mini-copy' + (isC ? ' bp-mini-copy--copied' : '') + '"' + (r.copy === null ? ' disabled' : '') + '>' + (isC ? CHECK_SM_SVG : COPY_SM_SVG) + '<span>' + (isC ? 'Copied' : 'Copy') + '</span></button></span></div>';
+          }).join('') + '</div></section>';
+
+        $('group-toggle-grouped')?.addEventListener('click', () => { if (!state.grouped) { state.grouped = true; render(); } });
+        $('group-toggle-continuous')?.addEventListener('click', () => { if (state.grouped) { state.grouped = false; render(); } });
+        elMfSlot.querySelectorAll('[data-mf-copy]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const key = btn.getAttribute('data-mf-copy');
+            const row = rows.find((x) => x.key === key); if (!row || row.copy === null) return;
+            const ok = await writeClipboard(row.copy); if (!ok) return;
+            if (state.mfTimer) window.clearTimeout(state.mfTimer);
+            state.mfCopiedKey = key; renderMultiFormat(state.result);
+            state.mfTimer = window.setTimeout(() => { state.mfCopiedKey = null; state.mfTimer = null; renderMultiFormat(state.result); }, 1400);
+          });
+        });
+      }
+
+      function renderVisualizer(res) {
+        if (res.status !== 'success') { elVisSlot.innerHTML = ''; return; }
+        if (res.bitCount > MAX_INTERACTIVE_BITS) {
+          elVisSlot.innerHTML = '<section class="bp-breakdown-section"><div class="bp-subhead-row"><span class="bp-eyebrow">Interactive Bit Visualizer</span><span class="bp-subtle-meta">' + res.bitCount + ' bits</span></div><div class="bp-breakdown-card"><p class="bp-breakdown-caption">Interactive bit toggling is enabled for sequences up to ' + MAX_INTERACTIVE_BITS + ' bits.</p></div></section>';
+          return;
+        }
+        const useBytes = res.mode === 'ascii' || (state.grouped && res.bytes.length > 1);
+        if (useBytes) {
+          const list = res.mode === 'ascii' ? res.chunks : res.bytes;
+          elVisSlot.innerHTML = '<section class="bp-breakdown-section" aria-label="Interactive bit visualizer">' +
+            '<div class="bp-subhead-row"><span class="bp-eyebrow">Interactive Bit Visualizer</span><span class="bp-subtle-meta">Click any bit to toggle 0 ↔ 1</span></div>' +
+            '<div class="bp-visualizer-bytes">' + list.map((b) => {
+              const sel = state.selectedByteIndex === b.index;
+              const meta = b.isComplete ? ('DEC ' + b.decimal + ' · HEX ' + b.hex + (b.isPrintable ? ' · ' + b.displayLabel : (b.isControl ? ' · ' + b.controlName : ''))) : 'Incomplete';
+              return '<div data-select-byte="' + b.index + '" class="bp-vis-byte' + (sel ? ' bp-vis-byte--selected' : '') + (!b.isComplete ? ' bp-vis-byte--incomplete' : '') + '">' +
+                '<div class="bp-vis-byte-head"><span class="bp-vis-byte-label">' + (b.isComplete ? 'Byte ' + (b.index + 1) : 'Remainder (' + b.bits.length + '/8)') + '</span><span class="bp-vis-byte-meta">' + esc(meta) + '</span></div>' +
+                '<div class="bp-vis-row">' + Array.from(b.bits).map((bit, li) => {
+                  const gi = b.startBitIndex + li; const pos = b.bits.length - 1 - li; const w = 2 ** pos; const act = bit === '1';
+                  return '<button type="button" data-bit-index="' + gi + '" class="bp-vis-bit' + (act ? ' bp-vis-bit--active' : '') + '" aria-pressed="' + act + '">' +
+                    '<span class="bp-vis-digit">' + bit + '</span><span class="bp-vis-pos">2' + toSuperscript(pos) + '</span><span class="bp-vis-contrib">' + (act ? w : 0) + '</span></button>';
+                }).join('') + '</div></div>';
+            }).join('') + '</div></section>';
+        } else {
+          const arr = Array.from(res.normalizedBits);
+          elVisSlot.innerHTML = '<section class="bp-breakdown-section" aria-label="Interactive bit visualizer">' +
+            '<div class="bp-subhead-row"><span class="bp-eyebrow">Interactive Bit Visualizer</span><span class="bp-subtle-meta">Click any bit to toggle 0 ↔ 1</span></div>' +
+            '<div class="bp-breakdown-card"><div class="bp-vis-row bp-vis-row--wrap">' + arr.map((bit, idx) => {
+              const exp = arr.length - 1 - idx; const pv = (2n ** BigInt(exp)).toString(10); const act = bit === '1';
+              return '<button type="button" data-bit-index="' + idx + '" class="bp-vis-bit bp-vis-bit--num' + (act ? ' bp-vis-bit--active' : '') + '" aria-pressed="' + act + '">' +
+                '<span class="bp-vis-digit">' + bit + '</span><span class="bp-vis-pos">pos ' + exp + '</span><span class="bp-vis-pow">2' + toSuperscript(exp) + '</span><span class="bp-vis-contrib">' + (pv.length <= 7 ? (act ? '+' + pv : '0') : (act ? 'on' : '0')) + '</span></button>';
+            }).join('') + '</div><div class="bp-breakdown-summary"><span class="bp-equation">' + esc(res.equation) + '</span><span class="bp-breakdown-caption">Active powers of 2 summed</span></div></div></section>';
+        }
+        elVisSlot.querySelectorAll('[data-bit-index]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = Number(btn.getAttribute('data-bit-index'));
+            const next = toggleBitAt(state.input, idx);
+            state.input = next; elInput.value = next; state.selectedByteIndex = Math.floor(idx / 8); resetCopied(); render(); scheduleAutoSave();
+          });
+        });
+        elVisSlot.querySelectorAll('[data-select-byte]').forEach((el) => {
+          el.addEventListener('click', () => { state.selectedByteIndex = Number(el.getAttribute('data-select-byte')); renderVisualizer(state.result); renderBreakdown(state.result); });
+        });
+      }
+
+      function renderBreakdown(res) {
+        if (res.status !== 'success') { elBdSlot.innerHTML = ''; return; }
+        if (res.mode === 'number') {
+          if (res.showTiles) {
+            elBdSlot.innerHTML = '<section class="bp-breakdown-section" aria-label="Positional breakdown"><span class="bp-eyebrow">Positional Breakdown</span>' +
+              '<div class="bp-table-wrap"><table class="bp-compact-table"><thead><tr><th>Bit</th><th class="bp-num-col">Position</th><th class="bp-num-col">Power of 2</th><th class="bp-num-col">Contribution</th></tr></thead><tbody>' +
+              res.terms.map((t) => '<tr class="' + (t.isActive ? 'bp-pos-row--active' : '') + '"><td class="bp-mono-cell"><span class="bp-bit-pill' + (t.isActive ? ' bp-bit-pill--active' : '') + '">' + t.bit + '</span></td><td class="bp-mono-cell bp-num-col">' + t.exponent + '</td><td class="bp-mono-cell bp-num-col">' + t.powerValue + '</td><td class="bp-mono-cell bp-num-col bp-contrib-cell">' + t.contribution + '</td></tr>').join('') +
+              '</tbody></table></div></section>';
+          } else {
+            elBdSlot.innerHTML = '<section class="bp-breakdown-section"><span class="bp-eyebrow">Active Powers of 2</span><div class="bp-breakdown-card">' +
+              (res.activePowers.length ? '<div class="bp-active-powers">' + res.activePowers.map((p) => '<span class="bp-power-tag">2' + toSuperscript(p.exponent) + (p.value.length <= 12 ? ' = ' + p.value : '') + '</span>').join('') + (res.truncatedTerms ? '<span class="bp-power-tag">+' + (res.totalActiveBits - res.activePowers.length) + ' more</span>' : '') + '</div>' : '<p class="bp-breakdown-caption">No active 1-bits set.</p>') +
+              '</div></section>';
+          }
+          return;
+        }
+        const active = res.chunks.find((c) => c.index === state.selectedByteIndex) || res.chunks[0];
+        elBdSlot.innerHTML = '<section class="bp-breakdown-section" aria-label="Per-character ASCII breakdown">' +
+          '<div class="bp-subhead-row"><span class="bp-eyebrow">Per-Character Breakdown</span><span class="bp-subtle-meta">Select a byte to highlight its bits</span></div>' +
+          '<div class="bp-table-wrap"><table class="bp-compact-table"><thead><tr><th>Binary Byte</th><th class="bp-num-col">Decimal</th><th class="bp-num-col">Hex</th><th>Character</th></tr></thead><tbody>' +
+          res.chunks.map((c) => {
+            const sel = active && active.index === c.index;
+            const ch = c.isOutOfRange ? '<span class="bp-chunk-badge bp-chunk-badge--error">&gt;127 (non-ASCII)</span>' : (c.isControl ? '<span class="bp-chunk-badge bp-chunk-badge--control">' + esc(c.controlName) + '</span>' : (c.isSpace ? '<span class="bp-chunk-badge bp-chunk-badge--space">Space</span>' : '<strong class="bp-char-glyph">' + esc(c.char) + '</strong>'));
+            return '<tr tabindex="0" data-bd-byte="' + c.index + '" class="bp-byte-row' + (sel ? ' bp-byte-row--selected' : '') + '"><td class="bp-mono-cell">' + c.bits + '</td><td class="bp-mono-cell bp-num-col">' + c.decimal + '</td><td class="bp-mono-cell bp-num-col">' + c.hex + '</td><td>' + ch + '</td></tr>';
+          }).join('') + '</tbody></table>' +
+          (active ? '<div class="bp-byte-calc-bar"><span class="bp-byte-calc-eq">' + active.bits + ' → ' + active.decimal + ' → 0x' + active.hex + ' → ' + esc(active.isOutOfRange ? 'Out of range (' + active.decimal + ')' : active.displayLabel) + '</span><span class="bp-byte-calc-sum">' + esc(active.sumEquation) + '</span></div>' : '') +
+          '</div></section>';
+        elBdSlot.querySelectorAll('[data-bd-byte]').forEach((row) => {
+          const pick = () => { state.selectedByteIndex = Number(row.getAttribute('data-bd-byte')); renderVisualizer(state.result); renderBreakdown(state.result); };
+          row.addEventListener('click', pick);
+          row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+        });
+      }
+
+      function renderReferenceTable() {
+        const norm = state.input.replace(/\s+/g, ''); elRefBody.innerHTML = '';
+        for (const r of REFERENCE_ROWS) {
+          const tr = document.createElement('tr'); tr.tabIndex = 0;
+          tr.className = 'bp-table-row' + (norm === r.binary ? ' bp-table-row--active' : '');
+          tr.innerHTML = '<td>' + r.binary + '</td><td class="bp-table-dec bp-num-col">' + r.decimal + '</td><td class="bp-table-dec bp-num-col">' + r.hex + '</td><td class="' + (r.isControl ? 'bp-table-ascii--control' : 'bp-table-ascii') + '">' + esc(r.display) + '</td>';
+          const load = () => { cancelAutoSave(); state.mode = 'ascii'; state.input = r.binary; elInput.value = r.binary; state.selectedByteIndex = 0; resetCopied(); render(); recordConversion(state.result); pulseConfirm(); elInput.focus(); };
+          tr.addEventListener('click', load); tr.addEventListener('keydown', (e) => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); load(); } });
+          elRefBody.appendChild(tr);
+        }
+      }
+
+      function renderHistoryDrawer() {
+        renderNav();
+        if (!state.historyOpen) { elHistSlot.innerHTML = ''; return; }
+        const body = state.history.length === 0
+          ? '<div class="bp-history-empty"><span class="bp-history-empty-icon">' + CLOCK_SVG_LG + '</span><p class="bp-history-empty-title">No conversion history yet.</p><p class="bp-history-empty-text">Successful Decimal and ASCII conversions are saved here automatically.</p></div>'
+          : '<ul class="bp-history-list">' + state.history.map((rec) => {
+              const isC = state.historyCopiedId === rec.id; const ml = rec.mode === 'number' ? 'Decimal' : 'ASCII';
+              return '<li class="bp-history-item"><button type="button" class="bp-history-restore" data-h-restore="' + esc(rec.id) + '">' +
+                '<span class="bp-history-item-top"><span class="bp-mode-badge bp-mode-badge--' + rec.mode + '"><span class="bp-mode-dot"></span>' + ml + '</span><time class="bp-history-time">' + esc(fmtTime(rec.createdAt)) + '</time></span>' +
+                '<span class="bp-history-conversion"><span class="bp-history-input">' + esc(rec.input) + '</span><span class="bp-history-arrow">→</span><span class="bp-history-result' + (rec.mode==='ascii'?' bp-history-result--ascii':'') + '">' + esc(rec.result) + '</span></span></button>' +
+                '<div class="bp-history-actions">' +
+                '<button type="button" class="bp-history-action-btn' + (isC?' bp-history-action-btn--copied':'') + '" data-h-copy="' + esc(rec.id) + '"' + (rec.canCopy?'':' disabled') + '>' + (isC?CHECK_SM_SVG:COPY_SM_SVG) + '<span>' + (isC?'Copied':'Copy') + '</span></button>' +
+                '<button type="button" class="bp-history-action-btn bp-history-action-btn--danger" data-h-del="' + esc(rec.id) + '">' + TRASH_SVG + '<span>Delete</span></button></div></li>';
+            }).join('') + '</ul>';
+        const footer = state.history.length ? (state.confirmClearAll
+          ? '<div class="bp-drawer-footer"><div class="bp-confirm-bar"><span class="bp-confirm-text">Clear all ' + state.history.length + (state.history.length===1?' record?':' records?') + '</span><div class="bp-confirm-actions"><button type="button" class="bp-confirm-cancel" id="history-cancel-clear-btn">Cancel</button><button type="button" class="bp-confirm-clear" id="history-confirm-clear-btn">Clear All</button></div></div></div>'
+          : '<div class="bp-drawer-footer"><button type="button" class="bp-clear-all-btn" id="history-clear-all-btn">' + TRASH_SVG + '<span>Clear all history</span></button></div>') : '';
+        elHistSlot.innerHTML = '<div class="bp-drawer-root"><div class="bp-drawer-backdrop" id="h-back"></div><aside id="history-panel" class="bp-drawer" role="dialog" aria-modal="true" aria-labelledby="history-panel-title"><div class="bp-drawer-header"><div class="bp-drawer-title-group"><h2 id="history-panel-title" class="bp-drawer-title">History</h2><span class="bp-drawer-count">' + state.history.length + ' / ' + MAX_HISTORY_ITEMS + '</span></div><button type="button" id="history-close-btn" class="bp-icon-btn" aria-label="Close history panel">' + CLOSE_SVG + '</button></div><div class="bp-drawer-body">' + body + '</div>' + footer + '</aside></div>';
+        $('h-back')?.addEventListener('click', () => { state.historyOpen = false; state.confirmClearAll = false; renderHistoryDrawer(); elHistBtn.focus(); });
+        $('history-close-btn')?.addEventListener('click', () => { state.historyOpen = false; state.confirmClearAll = false; renderHistoryDrawer(); elHistBtn.focus(); });
+        $('history-clear-all-btn')?.addEventListener('click', () => { state.confirmClearAll = true; renderHistoryDrawer(); });
+        $('history-cancel-clear-btn')?.addEventListener('click', () => { state.confirmClearAll = false; renderHistoryDrawer(); });
+        $('history-confirm-clear-btn')?.addEventListener('click', () => { state.history = []; state.confirmClearAll = false; saveHistory([]); renderHistoryDrawer(); });
+        elHistSlot.querySelectorAll('[data-h-restore]').forEach((b) => b.addEventListener('click', () => { const r = state.history.find((x)=>x.id===b.getAttribute('data-h-restore')); if(!r) return; cancelAutoSave(); state.mode=r.mode; state.input=r.input; elInput.value=r.input; state.selectedByteIndex=0; state.historyOpen=false; resetCopied(); render(); renderHistoryDrawer(); pulseConfirm(); elInput.focus(); }));
+        elHistSlot.querySelectorAll('[data-h-copy]').forEach((b) => b.addEventListener('click', async () => { const r = state.history.find((x)=>x.id===b.getAttribute('data-h-copy')); if(!r||!r.canCopy) return; if(await writeClipboard(r.copyText)){ if(state.historyCopyTimer) window.clearTimeout(state.historyCopyTimer); state.historyCopiedId=r.id; renderHistoryDrawer(); state.historyCopyTimer=window.setTimeout(()=>{state.historyCopiedId=null;renderHistoryDrawer();},1500); } }));
+        elHistSlot.querySelectorAll('[data-h-del]').forEach((b) => b.addEventListener('click', () => { state.history = state.history.filter((x)=>x.id!==b.getAttribute('data-h-del')); saveHistory(state.history); renderHistoryDrawer(); }));
+      }
+
+      function renderExplorerDrawer() {
+        renderNav();
+        if (!state.explorerOpen) { elExpSlot.innerHTML = ''; return; }
+        const q = state.explorerQuery.trim().toLowerCase(); const cleanHex = q.startsWith('0x') ? q.slice(2) : q;
+        const rows = STANDARD_ASCII_TABLE.filter((r) => {
+          if (state.explorerFilter === 'printable' && !r.isPrintable) return false;
+          if (state.explorerFilter === 'control' && !r.isControl) return false;
+          if (!q) return true;
+          return r.display.toLowerCase() === q || r.display.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || String(r.decimal) === q || r.hex.toLowerCase() === cleanHex || r.binary.includes(q);
+        });
+        const tableHtml = rows.length === 0
+          ? '<div class="bp-history-empty"><p class="bp-history-empty-title">No matching ASCII characters.</p><p class="bp-history-empty-text">Standard 7-bit ASCII covers decimals 0–127. Try A, 65, or 41.</p></div>'
+          : '<table class="bp-explorer-table"><thead><tr><th class="bp-num-col">Dec</th><th class="bp-num-col">Hex</th><th>Binary</th><th>Char</th><th class="bp-action-col">Copy</th></tr></thead><tbody>' +
+            rows.map((r) => {
+              const isC = state.explorerCopiedCode === r.decimal;
+              const ch = r.isControl ? '<span class="bp-chunk-badge bp-chunk-badge--control">' + esc(r.display) + '</span>' : (r.decimal===32 ? '<span class="bp-chunk-badge bp-chunk-badge--space">Space</span>' : '<strong class="bp-char-glyph">' + esc(r.display) + '</strong>');
+              return '<tr class="bp-explorer-row"><td class="bp-mono-cell bp-num-col">' + r.decimal + '</td><td class="bp-mono-cell bp-num-col">' + r.hex + '</td><td class="bp-mono-cell"><button type="button" data-exp-load="' + r.binary + '" class="bp-explorer-load-btn">' + r.binary + '</button></td><td>' + ch + '</td><td class="bp-action-col"><button type="button" data-exp-copy="' + r.decimal + '" class="bp-mini-copy' + (isC?' bp-mini-copy--copied':'') + '">' + (isC?CHECK_SM_SVG:COPY_SM_SVG) + '</button></td></tr>';
+            }).join('') + '</tbody></table>';
+        elExpSlot.innerHTML = '<div class="bp-drawer-root"><div class="bp-drawer-backdrop" id="e-back"></div><aside id="ascii-explorer-panel" class="bp-drawer bp-drawer--wide" role="dialog" aria-modal="true" aria-labelledby="ascii-explorer-title">' +
+          '<div class="bp-drawer-header"><div class="bp-drawer-title-group"><h2 id="ascii-explorer-title" class="bp-drawer-title">ASCII Reference Explorer</h2><span class="bp-drawer-count">0–127</span></div><button type="button" id="explorer-close-btn" class="bp-icon-btn" aria-label="Close ASCII Reference Explorer">' + CLOSE_SVG + '</button></div>' +
+          '<div class="bp-explorer-controls"><div class="bp-search-wrap">' + SEARCH_SVG + '<input id="ascii-search-input" type="search" value="' + esc(state.explorerQuery) + '" placeholder="Search char (A), decimal (65), hex (41)..." class="bp-search-input" autocomplete="off" spellcheck="false" /></div>' +
+          '<div class="bp-filter-pills">' + ['printable','control','all'].map((f) => '<button type="button" data-exp-filter="' + f + '" class="bp-filter-btn' + (state.explorerFilter===f?' bp-filter-btn--active':'') + '">' + (f==='printable'?'Printable (32–126)':(f==='control'?'Control (0–31, 127)':'All (0–127)')) + '</button>').join('') + '</div></div>' +
+          '<div class="bp-drawer-body">' + tableHtml + '</div>' +
+          '<div class="bp-drawer-footer"><span class="bp-breakdown-caption">Showing ' + rows.length + ' of 128 standard ASCII entries.</span></div></aside></div>';
+        $('e-back')?.addEventListener('click', () => { state.explorerOpen = false; renderExplorerDrawer(); elExpBtn.focus(); });
+        $('explorer-close-btn')?.addEventListener('click', () => { state.explorerOpen = false; renderExplorerDrawer(); elExpBtn.focus(); });
+        const si = $('ascii-search-input');
+        si?.addEventListener('input', (e) => { const pos = e.target.selectionStart; state.explorerQuery = e.target.value; renderExplorerDrawer(); const nsi = $('ascii-search-input'); nsi?.focus(); nsi?.setSelectionRange(pos, pos); });
+        elExpSlot.querySelectorAll('[data-exp-filter]').forEach((b) => b.addEventListener('click', () => { state.explorerFilter = b.getAttribute('data-exp-filter'); renderExplorerDrawer(); }));
+        elExpSlot.querySelectorAll('[data-exp-load]').forEach((b) => b.addEventListener('click', () => { const bin = b.getAttribute('data-exp-load'); cancelAutoSave(); state.mode='ascii'; state.input=bin; elInput.value=bin; state.selectedByteIndex=0; state.explorerOpen=false; resetCopied(); render(); renderExplorerDrawer(); recordConversion(state.result); pulseConfirm(); elInput.focus(); }));
+        elExpSlot.querySelectorAll('[data-exp-copy]').forEach((b) => b.addEventListener('click', async () => { const r = STANDARD_ASCII_TABLE[Number(b.getAttribute('data-exp-copy'))]; if(!r) return; if(await writeClipboard(r.binary)){ if(state.explorerTimer) window.clearTimeout(state.explorerTimer); state.explorerCopiedCode=r.decimal; renderExplorerDrawer(); state.explorerTimer=window.setTimeout(()=>{state.explorerCopiedCode=null;renderExplorerDrawer();},1400); } }));
+      }
+
+      function renderShortcutsModal() {
+        renderNav();
+        if (!state.shortcutsOpen) { elKeySlot.innerHTML = ''; return; }
+        const items = [
+          { keys:[MOD_LABEL,'Enter'], action:'Convert current input' },
+          { keys:['Enter'], action:'Confirm conversion (Shift+Enter for newline)' },
+          { keys:[MOD_LABEL,'Shift','C'], action:'Copy primary result' },
+          { keys:[MOD_LABEL,'Backspace'], action:'Clear input' },
+          { keys:[MOD_LABEL,'1'], action:'Switch to Number mode' },
+          { keys:[MOD_LABEL,'2'], action:'Switch to ASCII mode' },
+          { keys:['Esc'], action:'Close open panel, or clear input' },
+        ];
+        elKeySlot.innerHTML = '<div class="bp-modal-root"><div class="bp-drawer-backdrop" id="s-back"></div><div id="shortcuts-modal" class="bp-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title"><div class="bp-drawer-header"><h2 id="shortcuts-modal-title" class="bp-drawer-title">Keyboard Shortcuts</h2><button type="button" id="shortcuts-close-btn" class="bp-icon-btn" aria-label="Close keyboard shortcuts">' + CLOSE_SVG + '</button></div><div class="bp-modal-body"><ul class="bp-shortcut-list">' +
+          items.map((it) => '<li class="bp-shortcut-row"><span class="bp-shortcut-action">' + it.action + '</span><span class="bp-shortcut-keys">' + it.keys.map((k)=>'<kbd class="bp-kbd">'+k+'</kbd>').join('') + '</span></li>').join('') +
+          '</ul></div></div></div>';
+        $('s-back')?.addEventListener('click', () => { state.shortcutsOpen = false; renderShortcutsModal(); elKeyBtn.focus(); });
+        $('shortcuts-close-btn')?.addEventListener('click', () => { state.shortcutsOpen = false; renderShortcutsModal(); elKeyBtn.focus(); });
+      }
+
+      function render() {
+        const res = convertBinary(state.input, state.mode); state.result = res;
+        if (res.status === 'success') {
+          const cnt = res.mode === 'ascii' ? res.chunks.length : res.bytes.length;
+          if (state.selectedByteIndex === null || state.selectedByteIndex >= cnt) state.selectedByteIndex = 0;
+        } else state.selectedByteIndex = null;
+
+        const isNum = state.mode === 'number';
+        elTabNum.setAttribute('aria-selected', String(isNum)); elTabNum.tabIndex = isNum ? 0 : -1;
+        elTabAscii.setAttribute('aria-selected', String(!isNum)); elTabAscii.tabIndex = !isNum ? 0 : -1;
+        elInput.placeholder = isNum ? '1010 or 1010 1100' : '01000001 or 01001000 01101001';
+        elClear.disabled = state.input.length === 0;
+
+        const hasErr = res.status === 'error'; const hasInv = hasErr && res.errorType === 'invalid-chars';
+        const bitCount = hasInv ? 0 : state.input.replace(/[^01]/g, '').length;
+        elCounter.className = 'bp-counter' + (hasInv ? ' bp-counter--error' : '');
+        elCounter.textContent = hasInv ? 'Invalid sequence' : formatBitCounter(bitCount);
+        elInput.className = 'bp-textarea' + (hasErr ? ' bp-textarea--error' : '');
+        elInput.setAttribute('aria-invalid', String(hasErr));
+
+        if (hasErr) {
+          elInput.setAttribute('aria-describedby', 'binary-input-error');
+          const grpHtml = (res.errorType === 'incomplete-chunks' && (res.completeBytes.length || res.incompleteGroups.length))
+            ? '<div class="bp-error-groups">' +
+              res.completeBytes.map((b) => '<span class="bp-group-pill bp-group-pill--ok">' + b.bits + ' → ' + esc(b.isControl ? b.controlName : (b.isOutOfRange ? '?' + b.decimal : b.displayLabel)) + '</span>').join('') +
+              res.incompleteGroups.map((g) => '<span class="bp-group-pill bp-group-pill--bad">' + g.bits + ' (' + (g.bits.length%8) + '/8 bits)</span>').join('') + '</div>' : '';
+          const actHtml = res.suggestions.length ? '<div class="bp-error-actions">' + res.suggestions.map((s) => '<button type="button" data-err-act="' + s.action + '" class="bp-error-action-btn">' + esc(s.label) + '</button>').join('') + '</div>' : '';
+          elError.innerHTML = '<div id="binary-input-error" role="alert" class="bp-alert bp-alert--error">' + ALERT_SVG + '<div class="bp-alert-body"><span class="bp-alert-title">' + esc(res.title) + '</span><span class="bp-alert-detail">' + esc(res.detail) + '</span>' + grpHtml + actHtml + '</div></div>';
+          elError.querySelectorAll('[data-err-act]').forEach((b) => b.addEventListener('click', () => {
+            const act = b.getAttribute('data-err-act');
+            if (act === 'switch-to-number') { state.mode = 'number'; render(); scheduleAutoSave(); elInput.focus(); }
+            else if (act === 'remove-invalid') { const c = stripInvalidCharacters(state.input); state.input = c; elInput.value = c; render(); scheduleAutoSave(); elInput.focus(); }
+            else clearInput();
+          }));
+        } else { elInput.removeAttribute('aria-describedby'); elError.innerHTML = ''; }
+
+        renderChips();
+        const canCopy = res.status === 'success' && (res.mode === 'number' || res.canCopy);
+        elCopyBtn.disabled = !canCopy; elCopyBtn.className = 'bp-copy-btn' + (state.copied ? ' bp-copy-btn--copied' : '');
+        elCopyIcon.innerHTML = state.copied ? CHECK_SVG : COPY_SVG; elCopyLabel.textContent = state.copied ? 'Copied!' : 'Copy Result';
+
+        if (res.status === 'empty') {
+          elResultHeading.textContent = 'Output';
+          elResultPanel.innerHTML = '<div class="bp-result-empty"><p class="bp-result-empty-title">Your result will appear here.</p><p class="bp-result-empty-text">Enter a binary sequence above or select an example to parse.</p></div>';
+          elNotices.innerHTML = '';
+        } else if (res.status === 'error') {
+          elResultHeading.textContent = 'Output';
+          elResultPanel.innerHTML = '<div class="bp-result-empty"><p class="bp-result-empty-title">Waiting for valid binary input.</p><p class="bp-result-empty-text">' + esc(res.errorType === 'invalid-chars' ? 'Fix the highlighted input above to compute output.' : 'Provide complete 8-bit bytes above to decode ASCII.') + '</p></div>';
+          elNotices.innerHTML = '';
+        } else if (res.mode === 'number') {
+          elResultHeading.textContent = 'Decimal Output';
+          elResultPanel.innerHTML = '<div class="bp-result-primary-row"><output for="binary-input" class="bp-result-value' + (res.decimal.length > 18 ? ' bp-result-value--long' : '') + '">' + esc(res.decimal) + '</output><span class="bp-result-tag">BASE-10 · HEX ' + esc(res.hex) + '</span></div>';
+          elNotices.innerHTML = '';
+        } else {
+          elResultHeading.textContent = 'ASCII Output';
+          const stream = '<span class="bp-result-token-stream">' + res.chunks.map((c) => c.isOutOfRange ? '<span class="bp-token-invalid">?' + c.decimal + '</span>' : (c.isControl ? '<span class="bp-token-control">' + esc(c.controlName) + '</span>' : (c.isSpace ? '<span class="bp-token-space"> </span>' : '<span>' + esc(c.char) + '</span>'))).join('') + '</span>';
+          elResultPanel.innerHTML = '<div class="bp-result-primary-row"><output for="binary-input" class="bp-result-value bp-result-value--ascii">' + stream + '</output><span class="bp-result-tag">' + esc(res.summaryTag) + '</span></div>';
+          elNotices.innerHTML = res.warnings.map((w) => '<div role="status" class="bp-alert bp-alert--warning">' + WARN_SVG + '<span>' + esc(w) + '</span></div>').join('');
+        }
+
+        renderMultiFormat(res);
+        renderVisualizer(res);
+        renderBreakdown(res);
+        renderReferenceTable();
+        renderNav();
+      }
+
+      function clearInput() { cancelAutoSave(); state.input = ''; elInput.value = ''; state.selectedByteIndex = null; resetCopied(); render(); announce('Input cleared.'); elInput.focus(); }
+      function confirmConvert() { cancelAutoSave(); render(); pulseConfirm(); if (state.result.status === 'success') recordConversion(state.result); else elInput.focus(); }
+      async function copyPrimary() {
+        if (state.result.status !== 'success' || (state.result.mode === 'ascii' && !state.result.canCopy)) return;
+        if (await writeClipboard(state.result.copyText)) { resetCopied(); state.copied = true; render(); state.copyTimer = window.setTimeout(() => { state.copied = false; render(); }, 1800); }
+      }
+
+      elTabNum.addEventListener('click', () => { state.mode = 'number'; resetCopied(); render(); scheduleAutoSave(); });
+      elTabAscii.addEventListener('click', () => { state.mode = 'ascii'; resetCopied(); render(); scheduleAutoSave(); });
+      elInput.addEventListener('input', (e) => { state.input = e.target.value; resetCopied(); render(); scheduleAutoSave(); });
+      elInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); confirmConvert(); } });
+      elClear.addEventListener('click', clearInput);
+      elConvert.addEventListener('click', confirmConvert);
+      elCopyBtn.addEventListener('click', () => void copyPrimary());
+      elHistBtn.addEventListener('click', () => { state.explorerOpen=false; state.shortcutsOpen=false; state.historyOpen=!state.historyOpen; state.confirmClearAll=false; renderHistoryDrawer(); renderExplorerDrawer(); renderShortcutsModal(); });
+      elExpBtn.addEventListener('click', () => { state.historyOpen=false; state.shortcutsOpen=false; state.explorerOpen=!state.explorerOpen; renderHistoryDrawer(); renderExplorerDrawer(); renderShortcutsModal(); if(state.explorerOpen) $('ascii-search-input')?.focus(); });
+      elKeyBtn.addEventListener('click', () => { state.historyOpen=false; state.explorerOpen=false; state.shortcutsOpen=!state.shortcutsOpen; renderHistoryDrawer(); renderExplorerDrawer(); renderShortcutsModal(); });
+      $('open-explorer-btn')?.addEventListener('click', () => { state.historyOpen=false; state.shortcutsOpen=false; state.explorerOpen=true; renderHistoryDrawer(); renderExplorerDrawer(); renderShortcutsModal(); $('ascii-search-input')?.focus(); });
+
+      window.addEventListener('keydown', (e) => {
+        const t = e.target; const isUnrel = t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable) && t.id !== 'binary-input';
+        const mod = e.ctrlKey || e.metaKey;
+        if (e.key === 'Escape') {
+          if (state.shortcutsOpen) { e.preventDefault(); state.shortcutsOpen=false; renderShortcutsModal(); elKeyBtn.focus(); }
+          else if (state.historyOpen) { e.preventDefault(); state.historyOpen=false; state.confirmClearAll=false; renderHistoryDrawer(); elHistBtn.focus(); }
+          else if (state.explorerOpen) { e.preventDefault(); state.explorerOpen=false; renderExplorerDrawer(); elExpBtn.focus(); }
+          else if (!isUnrel && state.input.length > 0) { e.preventDefault(); clearInput(); }
+          return;
+        }
+        if (isUnrel || !mod) return;
+        if (e.key === 'Enter') { e.preventDefault(); confirmConvert(); }
+        else if (e.shiftKey && e.key.toLowerCase() === 'c') { e.preventDefault(); void copyPrimary(); }
+        else if (e.key === 'Backspace') { e.preventDefault(); clearInput(); }
+        else if (e.key === '1') { e.preventDefault(); state.mode='number'; resetCopied(); render(); }
+        else if (e.key === '2') { e.preventDefault(); state.mode='ascii'; resetCopied(); render(); }
+      });
+
+      render();
+
+      /* =====================================================================
+         Intro Video Screen Lifecycle (mirrors src/components/IntroScreen.tsx)
+         ===================================================================== */
+      (function initIntro() {
+        const INTRO_SEEN_KEY = 'bitparse.intro.seen.v1';
+        const INTRO_SRC = './public/intro/bitparse-intro.mp4';
+        const METADATA_TIMEOUT_MS = 3500;
+        const FADE_OUT_MS = 450;
+        const slot = document.getElementById('intro-slot');
+
+        let seen = false;
+        try { seen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { seen = false; }
+        let reduced = false;
+        try { reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { reduced = false; }
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('skipIntro') === '1') return;
+        const forceReplay = params.get('replayIntro') === '1';
+        if (seen && !forceReplay) return;
+        if (reduced && !forceReplay) return;
+        if (!slot) return;
+
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+
+        slot.innerHTML =
+          '<div id="bitparse-intro" class="bp-intro" role="presentation">' +
+          '<div class="bp-intro-frame">' +
+          '<video id="bitparse-intro-video" class="bp-intro-video" src="' + INTRO_SRC + '" autoplay muted playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"></video>' +
+          '</div></div>';
+
+        const intro = document.getElementById('bitparse-intro');
+        const video = document.getElementById('bitparse-intro-video');
+        if (!intro || !video) { document.body.style.overflow = prevOverflow; return; }
+
+        let videoDone = false;
+        let appReady = document.readyState === 'complete';
+        let faded = false;
+        let metaTimer = null;
+        let watchdogTimer = null;
+
+        function tryExit() {
+          if (!videoDone || !appReady || faded) return;
+          faded = true;
+          try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch {}
+          document.body.style.overflow = prevOverflow;
+          intro.classList.add('bp-intro--fading');
+          intro.setAttribute('aria-hidden', 'true');
+          window.setTimeout(() => { slot.innerHTML = ''; }, FADE_OUT_MS);
+        }
+
+        function finishVideo() {
+          if (videoDone) return;
+          videoDone = true;
+          if (metaTimer) window.clearTimeout(metaTimer);
+          if (watchdogTimer) window.clearTimeout(watchdogTimer);
+          tryExit();
+        }
+
+        if (!appReady) {
+          window.addEventListener('load', () => { appReady = true; tryExit(); }, { once: true });
+          window.setTimeout(() => { appReady = true; tryExit(); }, 4000);
+        }
+
+        video.addEventListener('loadedmetadata', () => {
+          if (metaTimer) { window.clearTimeout(metaTimer); metaTimer = null; }
+          if (Number.isFinite(video.duration) && video.duration > 0) {
+            watchdogTimer = window.setTimeout(finishVideo, Math.ceil(video.duration * 1000) + 1500);
+          }
+        });
+        video.addEventListener('ended', finishVideo);
+        video.addEventListener('error', finishVideo);
+
+        metaTimer = window.setTimeout(() => {
+          if (video.readyState < 1) finishVideo();
+        }, METADATA_TIMEOUT_MS);
+
+        video.muted = true;
+        video.playsInline = true;
+        const p = video.play();
+        if (p && typeof p.catch === 'function') p.catch(finishVideo);
+      })();
+    </script>
+  </body>
+</html>
