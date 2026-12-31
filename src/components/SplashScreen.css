@@ -1,6 +1,7 @@
 /* ==========================================================================
-   BitParse — Modular SplashScreen Styles
-   Isolated in its own stylesheet to leave existing BitParse styles untouched.
+   BitParse — Native App Launch Animation
+   Compact centered SVG/CSS mark on seamless #F7F7F5 canvas.
+   Zero video, zero controls, zero layout shift.
    ========================================================================== */
 
 .bp-splash {
@@ -11,103 +12,213 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
   opacity: 1;
-  transition: opacity 350ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform: scale(1);
+  transition:
+    opacity 350ms ease-out,
+    transform 350ms ease-out;
+  pointer-events: auto;
+  user-select: none;
 }
 
 .bp-splash--fading {
   opacity: 0;
+  transform: scale(1.03);
   pointer-events: none;
 }
 
-.bp-splash-frame {
-  position: relative;
-  width: min(92vw, 960px);
-  aspect-ratio: 16 / 9;
-  border-radius: 10px;
-  border: 1px solid #e4e4e7;
-  overflow: hidden;
-  background-color: #03090c;
-}
-
-.bp-splash-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 44%;
-  /* Non-destructive crop removes the bottom-right Gemini logo/watermark
-     and the faint top generated bar without blur patches or distortion. */
-  transform: scale(1.36);
-  transform-origin: center 44%;
-  display: block;
-  border: 0;
-  outline: 0;
-  pointer-events: none;
-  user-select: none;
-}
-
-.bp-splash-skip {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  appearance: none;
-  display: inline-flex;
+.bp-splash-center {
+  width: 148px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 7px 14px;
-  border-radius: 6px;
-  background-color: #ffffff;
-  border: 1px solid #e4e4e7;
-  color: #18181b;
+  gap: 14px;
+}
+
+.bp-splash-emblem {
+  width: 72px;
+  height: 72px;
+  display: block;
+  transform-origin: center center;
+  opacity: 0;
+  animation: bpSplashTileIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
+}
+
+/* Crisp SVG stroke draw for the white '0' ring */
+.bp-splash-zero {
+  stroke-dasharray: 108;
+  stroke-dashoffset: 108;
+  animation: bpSplashDrawZero 600ms cubic-bezier(0.16, 1, 0.3, 1) 200ms forwards;
+}
+
+/* Precision active-bit slide-in for the burnt-orange '1' bar */
+.bp-splash-one {
+  transform-origin: center center;
+  opacity: 0;
+  transform: translateY(6px) scaleY(0.55);
+  animation:
+    bpSplashOneIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 460ms forwards,
+    bpSplashOneSettle 560ms ease-in-out 960ms forwards;
+}
+
+.bp-splash-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bp-splash-wordmark {
   font-family: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: 13px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: #18181b;
+  opacity: 0;
+  transform: translateY(5px);
+  animation: bpSplashTextIn 440ms cubic-bezier(0.16, 1, 0.3, 1) 620ms forwards;
+}
+
+.bp-splash-meta {
+  font-family: 'BitParseZero', 'JetBrains Mono', ui-monospace, 'Lucida Console', monospace;
+  font-size: 10px;
   font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  transition:
-    background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #71717a;
+  opacity: 0;
+  transform: translateY(3px);
+  animation: bpSplashMetaIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 820ms forwards;
 }
 
-.bp-splash-skip:hover {
-  background-color: #f4f4f5;
-  border-color: #d4d4d8;
+/* Hairline pulse indicator beneath wordmark (native app readiness cue) */
+.bp-splash-bits {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  opacity: 0;
+  animation: bpSplashFadeSimple 280ms ease-out 760ms forwards;
 }
 
-.bp-splash-skip:focus-visible {
-  outline: 2px solid #18181b;
-  outline-offset: 2px;
+.bp-splash-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: #d4d4d8;
+  animation: bpSplashBitPulse 900ms ease-in-out infinite;
 }
 
-.bp-splash-skip:active {
-  transform: scale(0.98);
+.bp-splash-dot:nth-child(2) {
+  animation-delay: 140ms;
 }
 
-@media (max-width: 600px) {
-  .bp-splash {
-    padding: 16px;
+.bp-splash-dot:nth-child(3) {
+  animation-delay: 280ms;
+}
+
+.bp-splash-dot:nth-child(4) {
+  animation-delay: 420ms;
+}
+
+@keyframes bpSplashTileIn {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
   }
-
-  .bp-splash-frame {
-    width: 100%;
-    border-radius: 8px;
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
+}
 
-  .bp-splash-skip {
-    right: 16px;
-    bottom: 16px;
-    min-height: 44px;
-    padding: 10px 18px;
-    font-size: 14px;
+@keyframes bpSplashDrawZero {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bpSplashOneIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scaleY(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@keyframes bpSplashOneSettle {
+  0% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes bpSplashTextIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bpSplashMetaIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bpSplashFadeSimple {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bpSplashBitPulse {
+  0%,
+  100% {
+    background-color: #d4d4d8;
+    transform: scale(1);
+  }
+  50% {
+    background-color: #ea580c;
+    transform: scale(1.2);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bp-splash-emblem,
+  .bp-splash-zero,
+  .bp-splash-one,
+  .bp-splash-wordmark,
+  .bp-splash-meta,
+  .bp-splash-bits,
+  .bp-splash-dot {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
   .bp-splash {
-    transition-duration: 150ms;
+    transition-duration: 200ms;
   }
 }
