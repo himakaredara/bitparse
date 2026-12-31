@@ -2733,9 +2733,9 @@ select {
 }
 
 /* ==========================================================================
-   BitParse — Native App Launch Animation
-   Compact 136x136 rounded-square video emblem centered above the BitParse
-   wordmark on a seamless #F7F7F5 canvas. Zero controls, zero Skip button.
+   BitParse — 100% Native App Launch Animation
+   Zero <video>, zero .mp4/.webm, zero external assets, zero controls.
+   144x144 rounded-2xl binary-tunnel canvas emblem on seamless #F7F7F5 canvas.
    ========================================================================== */
 
 .bp-splash {
@@ -2769,35 +2769,24 @@ select {
   gap: 14px;
 }
 
-/* Compact rounded-2xl emblem slot (136x136) */
 .bp-splash-emblem-box {
   position: relative;
-  width: 136px;
-  height: 136px;
+  width: 144px;
+  height: 144px;
   border-radius: 16px;
   border: 1px solid #e4e4e7;
   background-color: #03090c;
   overflow: hidden;
   flex-shrink: 0;
   opacity: 0;
-  transform: scale(0.92);
-  animation: bpSplashTileIn 380ms cubic-bezier(0.16, 1, 0.3, 1) 30ms forwards;
+  transform: scale(0.9);
+  animation: bpSplashTileIn 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.bp-splash-emblem-video {
+.bp-splash-canvas {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 48%;
-  /* Slight zoom toward center crops out top nav artifacts, bottom carousel dots,
-     and corner icons/watermark while preserving the tunnel, BITS, and center logo. */
-  transform: scale(1.32);
-  transform-origin: center 48%;
   display: block;
-  border: 0;
-  outline: 0;
-  pointer-events: none;
-  user-select: none;
 }
 
 .bp-splash-text {
@@ -2816,7 +2805,7 @@ select {
   color: #18181b;
   opacity: 0;
   transform: translateY(5px);
-  animation: bpSplashTextIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
+  animation: bpSplashTextIn 380ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards;
 }
 
 .bp-splash-meta {
@@ -2829,7 +2818,7 @@ select {
   color: #71717a;
   opacity: 0;
   transform: translateY(3px);
-  animation: bpSplashMetaIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 380ms forwards;
+  animation: bpSplashMetaIn 380ms cubic-bezier(0.16, 1, 0.3, 1) 300ms forwards;
 }
 
 .bp-splash-bits {
@@ -2838,7 +2827,7 @@ select {
   gap: 5px;
   margin-top: 2px;
   opacity: 0;
-  animation: bpSplashFadeSimple 280ms ease-out 440ms forwards;
+  animation: bpSplashFadeIn 260ms ease-out 360ms forwards;
 }
 
 .bp-splash-dot {
@@ -2846,7 +2835,7 @@ select {
   height: 4px;
   border-radius: 9999px;
   background-color: #d4d4d8;
-  animation: bpSplashBitPulse 900ms ease-in-out infinite;
+  animation: bpSplashBitPulse 880ms ease-in-out infinite;
 }
 
 .bp-splash-dot:nth-child(2) {
@@ -2864,7 +2853,7 @@ select {
 @keyframes bpSplashTileIn {
   from {
     opacity: 0;
-    transform: scale(0.92);
+    transform: scale(0.9);
   }
   to {
     opacity: 1;
@@ -2894,7 +2883,7 @@ select {
   }
 }
 
-@keyframes bpSplashFadeSimple {
+@keyframes bpSplashFadeIn {
   to {
     opacity: 1;
   }
@@ -3689,14 +3678,10 @@ select {
       render();
 
       /* =====================================================================
-         Native SplashScreen (mirrors src/components/SplashScreen.tsx)
-         Compact 136x136 rounded-square video emblem, 1.6x playback (~2.9s),
-         zero controls, zero Skip button, 350ms ease-out fade, 5s fallback.
+         100% Native 4-Phase Binary Tunnel Canvas SplashScreen
+         Zero <video>, zero .mp4 — mirrors src/components/SplashScreen.tsx
          ===================================================================== */
       (function initSplash() {
-        const SPLASH_SRC = './public/video_1.mp4';
-        const PLAYBACK_RATE = 1.6;
-        const FALLBACK_MS = 5000;
         const slot = document.getElementById('splash-slot');
         if (!slot) return;
 
@@ -3708,6 +3693,7 @@ select {
           catch { return false; }
         })();
 
+        const HOLD_MS = reduced ? 450 : 2200;
         const FADE_MS = reduced ? 200 : 350;
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
@@ -3716,7 +3702,7 @@ select {
           '<div id="bitparse-splash" class="bp-splash" role="status" aria-live="polite" aria-label="Opening BitParse">' +
           '<div class="bp-splash-center">' +
           '<div class="bp-splash-emblem-box">' +
-          '<video id="bitparse-splash-video" class="bp-splash-emblem-video" src="' + SPLASH_SRC + '" autoplay muted playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"></video>' +
+          '<canvas id="bitparse-splash-canvas" class="bp-splash-canvas" aria-hidden="true"></canvas>' +
           '</div>' +
           '<div class="bp-splash-text">' +
           '<span class="bp-splash-wordmark">BitParse</span>' +
@@ -3727,35 +3713,140 @@ select {
           '</div></div></div>';
 
         const splash = document.getElementById('bitparse-splash');
-        const video = document.getElementById('bitparse-splash-video');
-        if (!splash) { document.body.style.overflow = prevOverflow; return; }
+        const canvas = document.getElementById('bitparse-splash-canvas');
+        if (!splash || !canvas) { document.body.style.overflow = prevOverflow; return; }
 
-        let done = false;
-        let fallbackTimer = null;
+        const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+        const easeOutCubic = (t) => { const c = clamp01(t); return 1 - (1 - c) ** 3; };
+        const easeInCubic = (t) => { const c = clamp01(t); return c * c * c; };
 
-        function dismiss() {
-          if (done) return;
-          done = true;
-          if (fallbackTimer) { window.clearTimeout(fallbackTimer); fallbackTimer = null; }
+        const tints = ['#67e8f9', '#a5f3fc', '#e0f2fe', '#99f6e4', '#bae6fd'];
+        const bits = Array.from({ length: 44 }, (_, i) => ({
+          angle: ((i * 0.6180339887) % 1) * Math.PI * 2 + ((i % 7) - 3) * 0.03,
+          z: 0.1 + ((i * 0.381966) % 0.9),
+          speed: 0.52 + (i % 5) * 0.11,
+          glyph: i % 2 === 0 ? '0' : '1',
+          tint: tints[i % tints.length],
+        }));
+        const palette = ['#67e8f9', '#ffffff', '#22d3ee', '#a5b4fc', '#cffafe'];
+        const streaks = Array.from({ length: 28 }, (_, i) => ({
+          angle: (((i * 0.6180339887) + 0.13) % 1) * Math.PI * 2,
+          z: 0.12 + ((i * 0.271828) % 0.88),
+          speed: 1.05 + (i % 4) * 0.22,
+          color: palette[i % palette.length],
+          width: 0.9 + (i % 3) * 0.55,
+        }));
+
+        function drawEmblem(ctx, cx, cy, size, alpha, scale) {
+          if (alpha <= 0.005) return;
+          ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale); ctx.globalAlpha = clamp01(alpha);
+          const s = size * 0.24;
+          ctx.strokeStyle = 'rgba(165, 243, 252, 0.55)'; ctx.fillStyle = '#e0f2fe'; ctx.lineWidth = 0.9;
+          const traces = [
+            [[-s*1.15,-s*0.3],[-s*1.75,-s*0.3],[-s*2.05,-s*0.65]], [[-s*1.25,s*0.2],[-s*1.9,s*0.2],[-s*2.2,s*0.5]],
+            [[s*1.15,-s*0.3],[s*1.75,-s*0.3],[s*2.05,-s*0.65]], [[s*1.25,s*0.2],[s*1.9,s*0.2],[s*2.2,s*0.5]],
+            [[-s*0.45,-s*1.15],[-s*0.45,-s*1.75]], [[s*0.45,-s*1.15],[s*0.45,-s*1.75]],
+            [[-s*0.4,s*1.15],[-s*0.4,s*1.78]], [[s*0.4,s*1.15],[s*0.4,s*1.78]],
+          ];
+          for (const pts of traces) {
+            ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+            ctx.stroke();
+            const e = pts[pts.length - 1];
+            ctx.beginPath(); ctx.arc(e[0], e[1], 1.45, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.shadowColor = 'rgba(103, 232, 249, 0.55)'; ctx.shadowBlur = 10; ctx.fillStyle = '#f0f9ff';
+          ctx.beginPath(); ctx.moveTo(0,-s*1.12); ctx.lineTo(s*0.96,-s*0.16); ctx.lineTo(s*0.56,s*0.22); ctx.lineTo(0,-s*0.34); ctx.lineTo(-s*0.56,s*0.22); ctx.lineTo(-s*0.96,-s*0.16); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.moveTo(s*0.08,s*0.14); ctx.lineTo(s*0.78,s*0.14); ctx.lineTo(0,s*1.05); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.moveTo(-s*0.08,s*0.14); ctx.lineTo(-s*0.78,s*0.14); ctx.lineTo(0,s*1.05); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+
+        function renderFrame(ctx, w, h, progress) {
+          const cx = w / 2, cy = h / 2, maxR = Math.hypot(cx, cy);
+          ctx.fillStyle = '#03090c'; ctx.fillRect(0, 0, w, h);
+          const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * 0.95);
+          cg.addColorStop(0, 'rgba(14, 116, 144, 0.24)'); cg.addColorStop(0.55, 'rgba(3, 18, 24, 0.12)'); cg.addColorStop(1, 'rgba(3, 9, 12, 0)');
+          ctx.fillStyle = cg; ctx.fillRect(0, 0, w, h);
+
+          const speedBoost = 1 + easeInCubic(clamp01((progress - 0.15) / 0.55)) * 2.1;
+          const bfAlpha = progress < 0.76 ? 1 : 0.55 + 0.2 * (1 - clamp01((progress - 0.76) / 0.24));
+          ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          for (const p of bits) {
+            let z = (p.z - progress * p.speed * speedBoost * 0.92) % 0.92; if (z <= 0) z += 0.92;
+            const depth = z + 0.08; const r = ((1 - depth) / 0.92) * maxR * 1.15;
+            const alpha = clamp01((1 - depth) * 1.35) * bfAlpha * 0.88; if (alpha < 0.03) continue;
+            ctx.globalAlpha = alpha; ctx.fillStyle = p.tint;
+            ctx.font = '600 ' + Math.max(5.5, (1 - depth) * 14.5).toFixed(1) + 'px "JetBrains Mono", "Lucida Console", monospace';
+            ctx.fillText(p.glyph, cx + Math.cos(p.angle) * r, cy + Math.sin(p.angle) * r);
+          }
+          ctx.restore();
+
+          const sAlpha = progress < 0.22 ? 0 : (progress < 0.36 ? easeOutCubic((progress - 0.22) / 0.14) : (progress < 0.7 ? 1 : 1 - easeOutCubic((progress - 0.7) / 0.16)));
+          if (sAlpha > 0.01) {
+            ctx.save();
+            for (const st of streaks) {
+              let z = (st.z - progress * st.speed * 1.85) % 0.88; if (z <= 0) z += 0.88;
+              const r1 = (1 - (z + 0.12)) * maxR * 0.92; const r2 = r1 + (1 - z) * maxR * 0.42;
+              ctx.strokeStyle = st.color; ctx.globalAlpha = sAlpha * clamp01((1 - z) * 1.25) * 0.92;
+              ctx.lineWidth = st.width * (0.7 + (1 - z) * 0.85); ctx.lineCap = 'round';
+              ctx.beginPath(); ctx.moveTo(cx + Math.cos(st.angle) * r1, cy + Math.sin(st.angle) * r1);
+              ctx.lineTo(cx + Math.cos(st.angle) * r2, cy + Math.sin(st.angle) * r2); ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          if (progress >= 0.02 && progress <= 0.34) {
+            const local = (progress - 0.02) / 0.32;
+            const sc = local < 0.62 ? 0.72 + easeOutCubic(local / 0.62) * 0.42 : 1.14 + easeInCubic((local - 0.62) / 0.38) * 3.1;
+            const al = local < 0.22 ? easeOutCubic(local / 0.22) : (local < 0.62 ? 1 : 1 - easeInCubic((local - 0.62) / 0.38));
+            ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.globalAlpha = clamp01(al);
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(103, 232, 249, 0.5)'; ctx.shadowBlur = 12;
+            ctx.fillStyle = '#f8fafc'; ctx.font = '700 ' + (w * 0.165).toFixed(1) + 'px "Space Grotesk", system-ui, sans-serif';
+            ctx.fillText('BITS', 0, 1); ctx.restore();
+          }
+
+          const burst = progress < 0.38 ? 0 : (progress < 0.67 ? easeInCubic((progress - 0.38) / 0.29) * 0.94 : Math.max(0, 0.94 * (1 - easeOutCubic((progress - 0.67) / 0.16))));
+          if (burst > 0.01) {
+            const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * (0.28 + burst * 0.95));
+            fg.addColorStop(0, 'rgba(255, 255, 255, ' + (burst * 0.98).toFixed(3) + ')');
+            fg.addColorStop(0.35, 'rgba(165, 243, 252, ' + (burst * 0.72).toFixed(3) + ')');
+            fg.addColorStop(1, 'rgba(3, 9, 12, 0)');
+            ctx.fillStyle = fg; ctx.fillRect(0, 0, w, h);
+          }
+
+          if (progress >= 0.7) {
+            const enter = clamp01((progress - 0.7) / 0.18);
+            drawEmblem(ctx, cx, cy, w, easeOutCubic(enter), 0.78 + easeOutCubic(enter) * 0.22);
+          }
+        }
+
+        const ctx = canvas.getContext('2d');
+        let rafId = 0;
+        if (ctx) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2); const size = 144;
+          canvas.width = size * dpr; canvas.height = size * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          if (reduced) {
+            renderFrame(ctx, size, size, 0.96);
+          } else {
+            const start = performance.now();
+            const tick = (now) => {
+              const progress = clamp01((now - start) / HOLD_MS);
+              renderFrame(ctx, size, size, progress);
+              if (progress < 1) rafId = window.requestAnimationFrame(tick);
+            };
+            rafId = window.requestAnimationFrame(tick);
+          }
+        }
+
+        window.setTimeout(() => {
+          if (rafId) window.cancelAnimationFrame(rafId);
           splash.classList.add('bp-splash--fading');
           window.setTimeout(() => {
             document.body.style.overflow = prevOverflow;
             slot.innerHTML = '';
           }, FADE_MS);
-        }
-
-        fallbackTimer = window.setTimeout(dismiss, reduced ? 450 : FALLBACK_MS);
-
-        if (video && !reduced) {
-          video.muted = true;
-          video.playsInline = true;
-          video.playbackRate = PLAYBACK_RATE;
-          video.addEventListener('loadedmetadata', () => { video.playbackRate = PLAYBACK_RATE; });
-          video.addEventListener('ended', dismiss);
-          video.addEventListener('error', dismiss);
-          const p = video.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        }
+        }, HOLD_MS);
       })();
     </script>
   </body>
