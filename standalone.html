@@ -2732,6 +2732,120 @@ select {
   }
 }
 
+/* ==========================================================================
+   BitParse — Modular SplashScreen Styles
+   Isolated in its own stylesheet to leave existing BitParse styles untouched.
+   ========================================================================== */
+
+.bp-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background-color: #f7f7f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 1;
+  transition: opacity 350ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bp-splash--fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bp-splash-frame {
+  position: relative;
+  width: min(92vw, 960px);
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  border: 1px solid #e4e4e7;
+  overflow: hidden;
+  background-color: #03090c;
+}
+
+.bp-splash-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 44%;
+  /* Non-destructive crop removes the bottom-right Gemini logo/watermark
+     and the faint top generated bar without blur patches or distortion. */
+  transform: scale(1.36);
+  transform-origin: center 44%;
+  display: block;
+  border: 0;
+  outline: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bp-splash-skip {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  background-color: #ffffff;
+  border: 1px solid #e4e4e7;
+  color: #18181b;
+  font-family: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bp-splash-skip:hover {
+  background-color: #f4f4f5;
+  border-color: #d4d4d8;
+}
+
+.bp-splash-skip:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 2px;
+}
+
+.bp-splash-skip:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 600px) {
+  .bp-splash {
+    padding: 16px;
+  }
+
+  .bp-splash-frame {
+    width: 100%;
+    border-radius: 8px;
+  }
+
+  .bp-splash-skip {
+    right: 16px;
+    bottom: 16px;
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-splash {
+    transition-duration: 150ms;
+  }
+}
+
     </style>
   </head>
   <body>
@@ -2857,7 +2971,7 @@ select {
       <div id="history-drawer-slot"></div>
       <div id="explorer-drawer-slot"></div>
       <div id="shortcuts-modal-slot"></div>
-      <div id="intro-slot"></div>
+      <div id="splash-slot"></div>
     </div>
 
     <script>
@@ -3486,85 +3600,60 @@ select {
       render();
 
       /* =====================================================================
-         Intro Video Screen Lifecycle (mirrors src/components/IntroScreen.tsx)
+         SplashScreen (mirrors src/components/SplashScreen.tsx)
          ===================================================================== */
-      (function initIntro() {
-        const INTRO_SEEN_KEY = 'bitparse.intro.seen.v1';
-        const INTRO_SRC = './public/intro/bitparse-intro.mp4';
-        const METADATA_TIMEOUT_MS = 3500;
-        const FADE_OUT_MS = 450;
-        const slot = document.getElementById('intro-slot');
+      (function initSplash() {
+        const SPLASH_SRC = './public/bit.mp4';
+        const FALLBACK_TIMEOUT_MS = 5000;
+        const FADE_MS = 350;
+        const slot = document.getElementById('splash-slot');
+        if (!slot) return;
 
-        let seen = false;
-        try { seen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { seen = false; }
-        let reduced = false;
-        try { reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { reduced = false; }
         const params = new URLSearchParams(window.location.search);
         if (params.get('skipIntro') === '1') return;
-        const forceReplay = params.get('replayIntro') === '1';
-        if (seen && !forceReplay) return;
-        if (reduced && !forceReplay) return;
-        if (!slot) return;
 
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
 
         slot.innerHTML =
-          '<div id="bitparse-intro" class="bp-intro" role="presentation">' +
-          '<div class="bp-intro-frame">' +
-          '<video id="bitparse-intro-video" class="bp-intro-video" src="' + INTRO_SRC + '" autoplay muted playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"></video>' +
-          '</div></div>';
+          '<div id="bitparse-splash" class="bp-splash" role="dialog" aria-modal="true" aria-label="BitParse intro screen">' +
+          '<div class="bp-splash-frame">' +
+          '<video id="bitparse-splash-video" class="bp-splash-video" src="' + SPLASH_SRC + '" autoplay muted playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"></video>' +
+          '</div>' +
+          '<button id="bitparse-splash-skip" type="button" class="bp-splash-skip" aria-label="Skip intro video">Skip</button>' +
+          '</div>';
 
-        const intro = document.getElementById('bitparse-intro');
-        const video = document.getElementById('bitparse-intro-video');
-        if (!intro || !video) { document.body.style.overflow = prevOverflow; return; }
+        const splash = document.getElementById('bitparse-splash');
+        const video = document.getElementById('bitparse-splash-video');
+        const skipBtn = document.getElementById('bitparse-splash-skip');
+        if (!splash) { document.body.style.overflow = prevOverflow; return; }
 
-        let videoDone = false;
-        let appReady = document.readyState === 'complete';
-        let faded = false;
-        let metaTimer = null;
-        let watchdogTimer = null;
+        let done = false;
+        let fallbackTimer = null;
+        let fadeTimer = null;
 
-        function tryExit() {
-          if (!videoDone || !appReady || faded) return;
-          faded = true;
-          try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch {}
-          document.body.style.overflow = prevOverflow;
-          intro.classList.add('bp-intro--fading');
-          intro.setAttribute('aria-hidden', 'true');
-          window.setTimeout(() => { slot.innerHTML = ''; }, FADE_OUT_MS);
+        function dismiss() {
+          if (done) return;
+          done = true;
+          if (fallbackTimer) { window.clearTimeout(fallbackTimer); fallbackTimer = null; }
+          splash.classList.add('bp-splash--fading');
+          fadeTimer = window.setTimeout(() => {
+            document.body.style.overflow = prevOverflow;
+            slot.innerHTML = '';
+          }, FADE_MS);
         }
 
-        function finishVideo() {
-          if (videoDone) return;
-          videoDone = true;
-          if (metaTimer) window.clearTimeout(metaTimer);
-          if (watchdogTimer) window.clearTimeout(watchdogTimer);
-          tryExit();
+        fallbackTimer = window.setTimeout(dismiss, FALLBACK_TIMEOUT_MS);
+        skipBtn?.addEventListener('click', dismiss);
+
+        if (video) {
+          video.addEventListener('ended', dismiss);
+          video.addEventListener('error', dismiss);
+          video.muted = true;
+          video.playsInline = true;
+          const p = video.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
         }
-
-        if (!appReady) {
-          window.addEventListener('load', () => { appReady = true; tryExit(); }, { once: true });
-          window.setTimeout(() => { appReady = true; tryExit(); }, 4000);
-        }
-
-        video.addEventListener('loadedmetadata', () => {
-          if (metaTimer) { window.clearTimeout(metaTimer); metaTimer = null; }
-          if (Number.isFinite(video.duration) && video.duration > 0) {
-            watchdogTimer = window.setTimeout(finishVideo, Math.ceil(video.duration * 1000) + 1500);
-          }
-        });
-        video.addEventListener('ended', finishVideo);
-        video.addEventListener('error', finishVideo);
-
-        metaTimer = window.setTimeout(() => {
-          if (video.readyState < 1) finishVideo();
-        }, METADATA_TIMEOUT_MS);
-
-        video.muted = true;
-        video.playsInline = true;
-        const p = video.play();
-        if (p && typeof p.catch === 'function') p.catch(finishVideo);
       })();
     </script>
   </body>

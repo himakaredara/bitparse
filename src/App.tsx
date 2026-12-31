@@ -5,11 +5,11 @@ import { BitBreakdown } from './components/BitBreakdown';
 import { BitVisualizer } from './components/BitVisualizer';
 import { ConverterToggle } from './components/ConverterToggle';
 import { HistoryPanel } from './components/HistoryPanel';
-import { IntroScreen } from './components/IntroScreen';
 import { MultiFormatPreview } from './components/MultiFormatPreview';
 import { ReferenceTable } from './components/ReferenceTable';
 import { ResultPanel } from './components/ResultPanel';
 import { ShortcutsModal, isMacPlatform } from './components/ShortcutsModal';
+import { SplashScreen } from './components/SplashScreen';
 import {
   convertBinary,
   stripInvalidCharacters,
@@ -116,20 +116,6 @@ export const App: React.FC = () => {
   const [explorerOpen, setExplorerOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [history, setHistory] = useState<HistoryRecord[]>(() => loadHistory());
-  const [appReady, setAppReady] = useState<boolean>(
-    () => typeof document !== 'undefined' && document.readyState === 'complete',
-  );
-
-  useEffect(() => {
-    if (appReady) return;
-    const markReady = () => setAppReady(true);
-    window.addEventListener('load', markReady, { once: true });
-    const safety = window.setTimeout(markReady, 4000);
-    return () => {
-      window.removeEventListener('load', markReady);
-      window.clearTimeout(safety);
-    };
-  }, [appReady]);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const historyBtnRef = useRef<HTMLButtonElement>(null);
@@ -654,7 +640,7 @@ export const App: React.FC = () => {
 
       <ShortcutsModal open={shortcutsOpen} onClose={handleCloseShortcuts} />
 
-      <IntroScreen appReady={appReady} />
+      <SplashScreen />
     </div>
   );
 };
