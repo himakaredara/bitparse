@@ -1,7 +1,7 @@
 /* ==========================================================================
    BitParse — Native App Launch Animation
-   Compact centered SVG/CSS mark on seamless #F7F7F5 canvas.
-   Zero video, zero controls, zero layout shift.
+   Compact 136x136 rounded-square video emblem centered above the BitParse
+   wordmark on a seamless #F7F7F5 canvas. Zero controls, zero Skip button.
    ========================================================================== */
 
 .bp-splash {
@@ -28,7 +28,6 @@
 }
 
 .bp-splash-center {
-  width: 148px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -36,30 +35,35 @@
   gap: 14px;
 }
 
-.bp-splash-emblem {
-  width: 72px;
-  height: 72px;
+/* Compact rounded-2xl emblem slot (136x136) */
+.bp-splash-emblem-box {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  border-radius: 16px;
+  border: 1px solid #e4e4e7;
+  background-color: #03090c;
+  overflow: hidden;
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.92);
+  animation: bpSplashTileIn 380ms cubic-bezier(0.16, 1, 0.3, 1) 30ms forwards;
+}
+
+.bp-splash-emblem-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  /* Slight zoom toward center crops out top nav artifacts, bottom carousel dots,
+     and corner icons/watermark while preserving the tunnel, BITS, and center logo. */
+  transform: scale(1.32);
+  transform-origin: center 48%;
   display: block;
-  transform-origin: center center;
-  opacity: 0;
-  animation: bpSplashTileIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
-}
-
-/* Crisp SVG stroke draw for the white '0' ring */
-.bp-splash-zero {
-  stroke-dasharray: 108;
-  stroke-dashoffset: 108;
-  animation: bpSplashDrawZero 600ms cubic-bezier(0.16, 1, 0.3, 1) 200ms forwards;
-}
-
-/* Precision active-bit slide-in for the burnt-orange '1' bar */
-.bp-splash-one {
-  transform-origin: center center;
-  opacity: 0;
-  transform: translateY(6px) scaleY(0.55);
-  animation:
-    bpSplashOneIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 460ms forwards,
-    bpSplashOneSettle 560ms ease-in-out 960ms forwards;
+  border: 0;
+  outline: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 .bp-splash-text {
@@ -78,7 +82,7 @@
   color: #18181b;
   opacity: 0;
   transform: translateY(5px);
-  animation: bpSplashTextIn 440ms cubic-bezier(0.16, 1, 0.3, 1) 620ms forwards;
+  animation: bpSplashTextIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
 }
 
 .bp-splash-meta {
@@ -91,17 +95,16 @@
   color: #71717a;
   opacity: 0;
   transform: translateY(3px);
-  animation: bpSplashMetaIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 820ms forwards;
+  animation: bpSplashMetaIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 380ms forwards;
 }
 
-/* Hairline pulse indicator beneath wordmark (native app readiness cue) */
 .bp-splash-bits {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   margin-top: 2px;
   opacity: 0;
-  animation: bpSplashFadeSimple 280ms ease-out 760ms forwards;
+  animation: bpSplashFadeSimple 280ms ease-out 440ms forwards;
 }
 
 .bp-splash-dot {
@@ -127,40 +130,11 @@
 @keyframes bpSplashTileIn {
   from {
     opacity: 0;
-    transform: scale(0.84);
+    transform: scale(0.92);
   }
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-@keyframes bpSplashDrawZero {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes bpSplashOneIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scaleY(0.55);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scaleY(1);
-  }
-}
-
-@keyframes bpSplashOneSettle {
-  0% {
-    opacity: 1;
-  }
-  45% {
-    opacity: 0.72;
-  }
-  100% {
-    opacity: 1;
   }
 }
 
@@ -204,10 +178,15 @@
   }
 }
 
+@media (max-width: 600px) {
+  .bp-splash-emblem-box {
+    width: 128px;
+    height: 128px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bp-splash-emblem,
-  .bp-splash-zero,
-  .bp-splash-one,
+  .bp-splash-emblem-box,
   .bp-splash-wordmark,
   .bp-splash-meta,
   .bp-splash-bits,
@@ -215,7 +194,6 @@
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
-    stroke-dashoffset: 0 !important;
   }
 
   .bp-splash {

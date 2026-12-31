@@ -31,11 +31,6 @@ yarn-error.log*
 pnpm-debug.log*
 *.log
 
-# Local intro video (excluded from repository)
-bit.mp4
-bitparse-intro.mp4
-*.mp4
-
 # Temporary files
 tmp/
 temp/

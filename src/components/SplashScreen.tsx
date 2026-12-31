@@ -1,17 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './SplashScreen.css';
 
 interface SplashScreenProps {
-  /** Total visible duration (ms) before starting the fade-out transition. */
-  durationMs?: number;
-  /** Smooth fade/scale-out transition duration (ms) matching SplashScreen.css. */
+  /** Public path to the compact emblem video asset. */
+  videoSrc?: string;
+  /** Playback speed multiplier for a snappy ~2.9s launch (4.625s / 1.6). */
+  playbackRate?: number;
+  /** Safe fallback timeout (ms) if the video fails to load or stalls. */
+  fallbackTimeoutMs?: number;
+  /** Smooth fade/scale-out duration (ms) matching SplashScreen.css. */
   fadeDurationMs?: number;
   /** Optional callback fired once the splash screen has fully exited. */
   onComplete?: () => void;
 }
 
-const DEFAULT_DURATION_MS = 1950;
-const REDUCED_DURATION_MS = 400;
+const DEFAULT_VIDEO_SRC = '/video_1.mp4';
+const DEFAULT_PLAYBACK_RATE = 1.6;
+const DEFAULT_FALLBACK_MS = 5000;
 const DEFAULT_FADE_MS = 350;
 
 function prefersReducedMotion(): boolean {
@@ -27,37 +32,75 @@ function prefersReducedMotion(): boolean {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({
-  durationMs = DEFAULT_DURATION_MS,
+  videoSrc = DEFAULT_VIDEO_SRC,
+  playbackRate = DEFAULT_PLAYBACK_RATE,
+  fallbackTimeoutMs = DEFAULT_FALLBACK_MS,
   fadeDurationMs = DEFAULT_FADE_MS,
   onComplete,
 }) => {
   const [visible, setVisible] = useState<boolean>(true);
   const [fading, setFading] = useState<boolean>(false);
 
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const doneRef = useRef<boolean>(false);
+  const fallbackTimerRef = useRef<number | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+
+  const dismiss = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+
+    const exitTime = prefersReducedMotion() ? 200 : fadeDurationMs;
+    setFading(true);
+    fadeTimerRef.current = window.setTimeout(() => {
+      setVisible(false);
+      onComplete?.();
+    }, exitTime);
+  }, [fadeDurationMs, onComplete]);
+
   useEffect(() => {
+    if (!visible) return;
+
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const reduced = prefersReducedMotion();
-    const holdTime = reduced ? REDUCED_DURATION_MS : durationMs;
-    const exitTime = reduced ? 200 : fadeDurationMs;
+    if (reduced) {
+      fallbackTimerRef.current = window.setTimeout(dismiss, 450);
+    } else {
+      fallbackTimerRef.current = window.setTimeout(dismiss, fallbackTimeoutMs);
+    }
 
-    let unmountTimer: number | null = null;
-    const fadeTimer = window.setTimeout(() => {
-      setFading(true);
-      unmountTimer = window.setTimeout(() => {
-        document.body.style.overflow = prevOverflow;
-        setVisible(false);
-        onComplete?.();
-      }, exitTime);
-    }, holdTime);
+    const video = videoRef.current;
+    if (video && !reduced) {
+      video.muted = true;
+      video.playsInline = true;
+      video.playbackRate = playbackRate;
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // Autoplay blocked: safe fallback timer reveals the app cleanly.
+        });
+      }
+    }
 
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.clearTimeout(fadeTimer);
-      if (unmountTimer !== null) window.clearTimeout(unmountTimer);
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+      if (fadeTimerRef.current !== null) {
+        window.clearTimeout(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
     };
-  }, [durationMs, fadeDurationMs, onComplete]);
+  }, [dismiss, fallbackTimeoutMs, playbackRate, visible]);
 
   if (!visible) return null;
 
@@ -70,35 +113,27 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       aria-label="Opening BitParse"
     >
       <div className="bp-splash-center">
-        <svg
-          className="bp-splash-emblem"
-          width="72"
-          height="72"
-          viewBox="0 0 72 72"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect x="3" y="3" width="66" height="66" rx="16.5" fill="#18181B" />
-          <rect
-            className="bp-splash-zero"
-            x="17.7"
-            y="21"
-            width="16.8"
-            height="30"
-            rx="8.4"
-            stroke="#FFFFFF"
-            strokeWidth="5.4"
+        <div className="bp-splash-emblem-box">
+          <video
+            ref={videoRef}
+            id="bitparse-splash-video"
+            className="bp-splash-emblem-video"
+            src={videoSrc}
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            controls={false}
+            disablePictureInPicture
+            disableRemotePlayback
+            tabIndex={-1}
+            onLoadedMetadata={(e) => {
+              e.currentTarget.playbackRate = playbackRate;
+            }}
+            onEnded={dismiss}
+            onError={dismiss}
           />
-          <rect
-            className="bp-splash-one"
-            x="44.25"
-            y="21"
-            width="7.2"
-            height="30"
-            rx="3.6"
-            fill="#EA580C"
-          />
-        </svg>
+        </div>
 
         <div className="bp-splash-text">
           <span className="bp-splash-wordmark">BitParse</span>

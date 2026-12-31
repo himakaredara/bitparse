@@ -2734,8 +2734,8 @@ select {
 
 /* ==========================================================================
    BitParse — Native App Launch Animation
-   Compact centered SVG/CSS mark on seamless #F7F7F5 canvas.
-   Zero video, zero controls, zero layout shift.
+   Compact 136x136 rounded-square video emblem centered above the BitParse
+   wordmark on a seamless #F7F7F5 canvas. Zero controls, zero Skip button.
    ========================================================================== */
 
 .bp-splash {
@@ -2762,7 +2762,6 @@ select {
 }
 
 .bp-splash-center {
-  width: 148px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2770,30 +2769,35 @@ select {
   gap: 14px;
 }
 
-.bp-splash-emblem {
-  width: 72px;
-  height: 72px;
+/* Compact rounded-2xl emblem slot (136x136) */
+.bp-splash-emblem-box {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  border-radius: 16px;
+  border: 1px solid #e4e4e7;
+  background-color: #03090c;
+  overflow: hidden;
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.92);
+  animation: bpSplashTileIn 380ms cubic-bezier(0.16, 1, 0.3, 1) 30ms forwards;
+}
+
+.bp-splash-emblem-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  /* Slight zoom toward center crops out top nav artifacts, bottom carousel dots,
+     and corner icons/watermark while preserving the tunnel, BITS, and center logo. */
+  transform: scale(1.32);
+  transform-origin: center 48%;
   display: block;
-  transform-origin: center center;
-  opacity: 0;
-  animation: bpSplashTileIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
-}
-
-/* Crisp SVG stroke draw for the white '0' ring */
-.bp-splash-zero {
-  stroke-dasharray: 108;
-  stroke-dashoffset: 108;
-  animation: bpSplashDrawZero 600ms cubic-bezier(0.16, 1, 0.3, 1) 200ms forwards;
-}
-
-/* Precision active-bit slide-in for the burnt-orange '1' bar */
-.bp-splash-one {
-  transform-origin: center center;
-  opacity: 0;
-  transform: translateY(6px) scaleY(0.55);
-  animation:
-    bpSplashOneIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 460ms forwards,
-    bpSplashOneSettle 560ms ease-in-out 960ms forwards;
+  border: 0;
+  outline: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 .bp-splash-text {
@@ -2812,7 +2816,7 @@ select {
   color: #18181b;
   opacity: 0;
   transform: translateY(5px);
-  animation: bpSplashTextIn 440ms cubic-bezier(0.16, 1, 0.3, 1) 620ms forwards;
+  animation: bpSplashTextIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
 }
 
 .bp-splash-meta {
@@ -2825,17 +2829,16 @@ select {
   color: #71717a;
   opacity: 0;
   transform: translateY(3px);
-  animation: bpSplashMetaIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 820ms forwards;
+  animation: bpSplashMetaIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 380ms forwards;
 }
 
-/* Hairline pulse indicator beneath wordmark (native app readiness cue) */
 .bp-splash-bits {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   margin-top: 2px;
   opacity: 0;
-  animation: bpSplashFadeSimple 280ms ease-out 760ms forwards;
+  animation: bpSplashFadeSimple 280ms ease-out 440ms forwards;
 }
 
 .bp-splash-dot {
@@ -2861,40 +2864,11 @@ select {
 @keyframes bpSplashTileIn {
   from {
     opacity: 0;
-    transform: scale(0.84);
+    transform: scale(0.92);
   }
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-@keyframes bpSplashDrawZero {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes bpSplashOneIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scaleY(0.55);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scaleY(1);
-  }
-}
-
-@keyframes bpSplashOneSettle {
-  0% {
-    opacity: 1;
-  }
-  45% {
-    opacity: 0.72;
-  }
-  100% {
-    opacity: 1;
   }
 }
 
@@ -2938,10 +2912,15 @@ select {
   }
 }
 
+@media (max-width: 600px) {
+  .bp-splash-emblem-box {
+    width: 128px;
+    height: 128px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bp-splash-emblem,
-  .bp-splash-zero,
-  .bp-splash-one,
+  .bp-splash-emblem-box,
   .bp-splash-wordmark,
   .bp-splash-meta,
   .bp-splash-bits,
@@ -2949,7 +2928,6 @@ select {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
-    stroke-dashoffset: 0 !important;
   }
 
   .bp-splash {
@@ -3712,9 +3690,13 @@ select {
 
       /* =====================================================================
          Native SplashScreen (mirrors src/components/SplashScreen.tsx)
-         Zero video, zero Skip button, snappy 1.95s launch + 350ms fade-out.
+         Compact 136x136 rounded-square video emblem, 1.6x playback (~2.9s),
+         zero controls, zero Skip button, 350ms ease-out fade, 5s fallback.
          ===================================================================== */
       (function initSplash() {
+        const SPLASH_SRC = './public/video_1.mp4';
+        const PLAYBACK_RATE = 1.6;
+        const FALLBACK_MS = 5000;
         const slot = document.getElementById('splash-slot');
         if (!slot) return;
 
@@ -3726,7 +3708,6 @@ select {
           catch { return false; }
         })();
 
-        const HOLD_MS = reduced ? 400 : 1950;
         const FADE_MS = reduced ? 200 : 350;
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
@@ -3734,11 +3715,9 @@ select {
         slot.innerHTML =
           '<div id="bitparse-splash" class="bp-splash" role="status" aria-live="polite" aria-label="Opening BitParse">' +
           '<div class="bp-splash-center">' +
-          '<svg class="bp-splash-emblem" width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">' +
-          '<rect x="3" y="3" width="66" height="66" rx="16.5" fill="#18181B" />' +
-          '<rect class="bp-splash-zero" x="17.7" y="21" width="16.8" height="30" rx="8.4" stroke="#FFFFFF" stroke-width="5.4" />' +
-          '<rect class="bp-splash-one" x="44.25" y="21" width="7.2" height="30" rx="3.6" fill="#EA580C" />' +
-          '</svg>' +
+          '<div class="bp-splash-emblem-box">' +
+          '<video id="bitparse-splash-video" class="bp-splash-emblem-video" src="' + SPLASH_SRC + '" autoplay muted playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"></video>' +
+          '</div>' +
           '<div class="bp-splash-text">' +
           '<span class="bp-splash-wordmark">BitParse</span>' +
           '<span class="bp-splash-meta">Base-2 Utility</span>' +
@@ -3748,15 +3727,35 @@ select {
           '</div></div></div>';
 
         const splash = document.getElementById('bitparse-splash');
+        const video = document.getElementById('bitparse-splash-video');
         if (!splash) { document.body.style.overflow = prevOverflow; return; }
 
-        window.setTimeout(() => {
+        let done = false;
+        let fallbackTimer = null;
+
+        function dismiss() {
+          if (done) return;
+          done = true;
+          if (fallbackTimer) { window.clearTimeout(fallbackTimer); fallbackTimer = null; }
           splash.classList.add('bp-splash--fading');
           window.setTimeout(() => {
             document.body.style.overflow = prevOverflow;
             slot.innerHTML = '';
           }, FADE_MS);
-        }, HOLD_MS);
+        }
+
+        fallbackTimer = window.setTimeout(dismiss, reduced ? 450 : FALLBACK_MS);
+
+        if (video && !reduced) {
+          video.muted = true;
+          video.playsInline = true;
+          video.playbackRate = PLAYBACK_RATE;
+          video.addEventListener('loadedmetadata', () => { video.playbackRate = PLAYBACK_RATE; });
+          video.addEventListener('ended', dismiss);
+          video.addEventListener('error', dismiss);
+          const p = video.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
       })();
     </script>
   </body>
